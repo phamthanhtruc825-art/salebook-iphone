@@ -135,34 +135,44 @@ export function decode(text) {
   }
   return validate(raw);
 }
-export function customerQuote(order,price,showPrices=false) {
-  const {title,scale,parts,freeShipping,brand,color}=order;
-  const available=PARTS.filter(key=>Object.hasOwn(parts,key));
-  const items=available.map(key=>{
-    const label=specLabel(key,order.specs?.[key]);
-    return label && label!==key?key+' · '+label:key;
-  });
-  if (showPrices) {
-    available.forEach((key,i)=>{
-      if (order.partQuotes?.[key]!=null)items[i]+='  '+amount(order.partQuotes[key]);
-    });
-    if (order.baseQuote!=null)items.unshift('底车对客价  '+amount(order.baseQuote));
+// Only buyer-facing fields cross this boundary. A missing price is never inferred from cost.
+export function publicItems(order) {
+  const lines=[];
+  if(order.baseQuote!=null)lines.push({label:'底车',price:amount(order.baseQuote)});
+  for(const key of PARTS){
+    if(!Object.hasOwn(order.parts,key))continue;
+    const spec=specLabel(key,order.specs?.[key]);
+    const label=spec && spec!==key?key+' · '+spec:key;
+    const price=order.partQuotes?.[key];
+    lines.push({label,price:price==null?'待确认':amount(price)});
   }
-  const base={
+  return lines;
+}
+
+export function customerQuote(order,price,showPrices=true) {
+  const {title,scale,freeShipping,brand,color}=order;
+  const quote={
     title:[brand,title.trim() || '定制车模',color,scale].filter(Boolean).join(' · '),
-    items,
-    shipping:freeShipping ? '包邮' : '运费由买家承担，另行确认',
+    items:publicItems(order).map(item=>showPrices?item:{label:item.label}),
+    shipping:freeShipping?'包邮':'运费由买家承担，另行确认',
     total:amount(price)
   };
-  if (showPrices && quoteSum(order)!=null && quoteSum(order)!==price) {
-    base.packageNote='分项合计 '+amount(quoteSum(order))+'，成交以打包总价为准';
+  if(!quote.items.length)quote.items.push(showPrices?{label:'基础车模',price:quote.total}:{label:'基础车模'});
+  const subtotal=quoteSum(order);
+  if(showPrices && subtotal!=null && price!==subtotal && quote.items[0].label!=='基础车模' &&
+      quote.items.every(item=>item.price!=='待确认')){
+    quote.adjustment=[
+      {label:'分项合计',price:amount(subtotal)},
+      {label:price<subtotal?'整单优惠':'整单调价',price:(price>subtotal?'+':'')+amount(price-subtotal)}
+    ];
   }
-  return base;
+  return quote;
 }
 
 export function quoteText(quote) {
-  return ['定制车模报价单',quote.title,'定制项目',...(quote.items.length ? quote.items.map(x=>'• '+x) : ['基础车模']),
-    quote.shipping,quote.packageNote,'定制总报价 '+quote.total].filter(Boolean).join('\n');
+  const lines=quote.items.map(({label,price})=>'• '+label+(price?'  '+price:''));
+  const adjustment=(quote.adjustment ?? []).map(row=>row.label+'  '+row.price);
+  return ['定制车模报价单',quote.title,'定制项目',...lines,...adjustment,quote.shipping,'定制总报价 '+quote.total].join('\n');
 }
 
 export function toCSV(rows) {

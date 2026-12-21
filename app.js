@@ -1,5 +1,5 @@
 import {cash,amount,gain,margin,percent,decimal,PLATFORMS,PARTS,LEGACY_LABOR,SCALES,STATUS,MAX_TIERS,LIMIT,
-  fresh,settingsOK,settle,suggest,dayOf,totals,ledgerCSV,isEntry,decode,customerQuote,quoteText,activeTargets,quoteSum} from './pricing.js';
+  fresh,settingsOK,settle,suggest,dayOf,totals,ledgerCSV,isEntry,decode,publicItems,customerQuote,quoteText,activeTargets,quoteSum} from './pricing.js';
 import {preferences} from './operations.js';
 import {openStorage,subscribe,localBook,enqueue,resolveConflict,sync,uid,api,restoreBackup,setLAN,addPhoto,removePhoto,seedDesktop} from './offline.js';
 import {readPreference,storePreference,shareFile,exportPreferences,importPreferences,flushPreferences,inNative,nativeCall} from './device.js';
@@ -26,6 +26,9 @@ const estimate=$('estimate'), form=$('editForm');
 const pane={normal:'直售车',custom:'定制车'};
 const routes={
   home:{title:'车模助手',page:'home'},
+  direct:{title:'直售车',page:'chooser'},
+  custom:{title:'定制车',page:'chooser'},
+  ledger:{title:'记账本',page:'chooser'},
   'direct-price':{title:'直售 · 按档位定卖价',page:'normal'},
   'direct-profit':{title:'直售 · 输卖价查利润',page:'normal',profit:true},
   'custom-price':{title:'定制 · 报价与定卖价',page:'custom'},
@@ -477,52 +480,39 @@ function showThemes(){
   if(!$('themePicker').open)openDialog($('themePicker'));
 }
 $('themes').onclick=$('themesSettings').onclick=showThemes;
-const businesses=document.querySelectorAll('[data-area]');
-function selectBusiness(area){
-  businesses.forEach(btn=>{
-    const selected=btn.dataset.area===area;
-    btn.setAttribute('aria-pressed',String(selected));
-    $(btn.getAttribute('aria-controls')).hidden=!selected;
-  });
-}
-businesses.forEach(btn=>btn.onclick=()=>selectBusiness(btn.dataset.area));
+document.querySelectorAll('[data-area]').forEach(btn=>btn.onclick=()=>navigate(btn.dataset.area));
+let flow=[],stepIndex=0,calculator='',onResult=false;
+const stepNames={vehicle:'车辆资料',parts:'改装项目',fees:'平台与费用'};
+const stepPath=i=>calculator+(i===0?'':'/'+(flow[i] ?? 'result'));
 
-let flow=[],stepIndex=0;
-const stepNames={vehicle:'车辆',parts:'改装',fees:'费用',result:'结果'};
 function setupFlow(){
-  flow=kind==='custom'?['vehicle','parts','fees','result']:['vehicle','fees','result'];
+  flow=kind==='custom'?['vehicle','parts','fees']:['vehicle','fees'];
   $('steps').replaceChildren(...flow.map((key,i)=>{
     const button=mk('button');
     button.dataset.step=key;
-    button.append(mk('span',i+1),mk('b',key==='result'&&!profitPage?'报价':stepNames[key]));
+    button.append(mk('span',i+1),mk('b',stepNames[key]));
     button.onclick=()=>visitStep(i);
     return button;
   }));
-  displayStep(0);
 }
 function displayStep(i){
   const active=flow[i];
-  if(!active)return;
   stepIndex=i;
   estimate.memory.close();
   message('stepNotice');
   $('pricing').dataset.step=active;
-  for(const section of $('pricing').querySelectorAll('[data-pane]')){
+  for(const section of estimate.querySelectorAll('[data-pane]')){
     section.hidden=section.dataset.pane!==active || (section.id==='quickInputs' && !profitPage);
   }
-  $('estimate').hidden=active==='result';
   $('costSlot').hidden=profitPage;
   for(const [index,btn] of [...$('steps').children].entries()){
     if(index===i)btn.setAttribute('aria-current','step');
     else btn.removeAttribute('aria-current');
     btn.classList.toggle('passed',index<i);
   }
-  $('prevStep').hidden=i===0;
-  $('nextStep').hidden=i===flow.length-1;
+  text('prevStep',i===0?'返回选择':'上一步');
   const next=flow[i+1];
-  text('nextStep',next==='result'?(profitPage?'查看净利润':'查看报价方案'):next==='parts'?'选择改装项目':'确认平台与费用');
-  window.scrollTo(0,0);
-  updateFloat();
+  text('nextStep',!next?(profitPage?'查看净利润':'查看报价方案'):next==='parts'?'选择改装项目':'确认平台与费用');
 }
 function problemStep(){
   if(decimal(one(estimate,'cost').value)==null)
@@ -531,6 +521,10 @@ function problemStep(){
     return ['vehicle','请填写有效的成交价。'];
   if(kind==='custom'){
     const badPart=Object.values(estimate.parts).some(value=>decimal(value)==null);
+    if(!profitPage && !badPart){
+      const missing=Object.keys(estimate.parts).filter(key=>!estimate.partQuotes[key]?.trim());
+      if(missing.length)return ['parts','请填写'+missing.join('、')+'的对客报价，免费项目请填 0。'];
+    }
     const total=one(estimate,'baseQuote').value.trim();
     const values=Object.values(readPartQuotes(estimate));
     const base=total?decimal(total):0;
@@ -541,39 +535,40 @@ function problemStep(){
   return null;
 }
 function visitStep(i){
-  if(!flow[i])return;
-  if(i>stepIndex){
-    const issue=problemStep();
-    if(issue && flow.indexOf(issue[0])<i){
-      displayStep(flow.indexOf(issue[0]));
-      message('stepNotice',issue[1]);
-      $('stepNotice').scrollIntoView({block:'nearest'});
-      return;
-    }
+  if(i<0)return navigate(pathsFor(kind));
+  if(i>flow.length || i===stepIndex)return;
+  const issue=i>stepIndex && problemStep();
+  if(issue && flow.indexOf(issue[0])<i){
+    if(flow[stepIndex]!==issue[0])navigate(stepPath(flow.indexOf(issue[0])));
+    message('stepNotice',issue[1]);
+    $('stepNotice').scrollIntoView({block:'nearest'});
+    return;
   }
-  if(flow[stepIndex]==='vehicle')estimate.memory.rememberAll();
-  saveDraft();
-  displayStep(i);
+  navigate(stepPath(i));
 }
 $('prevStep').onclick=()=>visitStep(stepIndex-1);
 $('nextStep').onclick=()=>visitStep(stepIndex+1);
+$('revise').onclick=()=>navigate(calculator);
+$('switchLedger').onclick=()=>navigate('ledger');
 estimate.addEventListener('input',()=>message('stepNotice'));
-$('stepNav').prepend($('floating'));
 $('clear').onclick=()=>{
   fillForm(estimate,{...baseDraft(),kind});
   selected=1;mode=profitPage?'manual':'tier';$('manual').value='';
   estimate.memory.close();
-  displayStep(0);updateQuote();saveDraft();
+  message('stepNotice');
+  updateQuote();saveDraft();
+  if(stepIndex)navigate(calculator);
+  else window.scrollTo(0,0);
 };
 function profitStatus(data) {
   return (data.profit<0?'亏本 '+amount(Math.abs(data.profit)):'净赚 '+gain(data.profit))+' · 利润率 '+margin(data);
 }
 function updateFloat() {
-  const button=$(flow[stepIndex]==='result'?'useQuote':'nextStep').getBoundingClientRect();
+  const button=$(onResult?'useQuote':'nextStep').getBoundingClientRect();
   const hero=$('hero').getBoundingClientRect();
   const screen=window.visualViewport?.height ?? innerHeight;
   const visibleButton=button.height>0 && button.bottom>0 && button.top<screen-8;
-  $('floating').hidden=!(innerWidth<780 && page!=='ledger' && page!=='home' && hero.bottom<=0 && result && !visibleButton);
+  $('floating').hidden=!(innerWidth<780 && calculator && hero.bottom<=0 && result && !visibleButton);
 }
 window.addEventListener('scroll',updateFloat,{passive:true});
 window.addEventListener('resize',updateFloat);
@@ -590,11 +585,20 @@ function updateQuote() {
   if(page!=='normal' && page!=='custom')return;
   const order=getOrder(estimate);
   pricedOrder=order;
+  text('quoteTitle',order?[order.brand,order.title,order.color,order.scale].filter(Boolean).join(' · '):'');
   const floor=order&&suggest(order,0);
   const targets=activeTargets(book,kind);
   const tiers=targets.map(target=>order&&suggest(order,target));
   const itemPrice=order ? quoteSum(order):null;
   $('itemSummary').hidden=kind!=='custom' || profitPage;
+  $('outgoingItems').hidden=$('itemSummary').hidden || !order;
+  if(!$('outgoingItems').hidden){
+    $('outgoingItems').replaceChildren(...publicItems(order).map(({label,price})=>{
+      const row=mk('div');
+      row.append(mk('dt',label),mk('dd',price));
+      return row;
+    }));
+  }
   text('itemTotal',itemPrice==null?'—':amount(itemPrice));
   $('useItems').disabled=itemPrice==null;
   $('useItems').setAttribute('aria-pressed',String(mode==='parts'));
@@ -618,6 +622,7 @@ function updateQuote() {
   $('earn').classList.toggle('loss',!profitPage && result?.profit<0);
   $('manual').placeholder=tiers[selected]?cash(tiers[selected].price):'0.00';
   const feedback=$('liveResult');
+  feedback.hidden=profitPage && !!result;
   feedback.classList.toggle('loss',result?.profit<0);
   feedback.textContent=result
     ? profitStatus(result)+' · 总成本 '+amount(result.spent)+' · 平台扣费 '+amount(result.service)
@@ -808,7 +813,13 @@ function renderBook() {
   active.replaceChildren(...rows.map(row=>{
     const item=mk('article',null,'ledgerRow'),button=mk('button',null,'ledgerOpen');
     const calculation=settle(row,row.price),model=queryEntry(row);
-    const image=mk('img');image.src=modelArt(model.title).src;image.alt='';image.loading='lazy';
+    const art=modelArt(model.title);
+    const image=mk(art?'img':'span',null,'vehicleThumb');
+    if(art){image.src=art.src;image.alt='';image.loading='lazy';}
+    else{
+      const icon=mk('i');icon.dataset.icon='car';
+      image.append(icon);paint(image);
+    }
     const identity=mk('div',null,'rowIdentity');
     const name=[model.brand,model.title].filter(Boolean).join(' · ') || '未命名车模';
     identity.append(mk('strong',name),mk('small',[model.color,model.scale,row.platform].filter(Boolean).join(' · ')));
@@ -844,7 +855,7 @@ function modelArt(title) {
     const terms=aliases[id] ?? [id,id.replace('series','')+'系'];
     if(terms.some(term=>clean.includes(term)))return catalogue.find(asset=>asset.id===id);
   }
-  return {src:document.querySelector('#home .appMark').getAttribute('src')};
+  return null;
 }
 const ledgerFilters={};
 $('search').oninput=renderBook;
@@ -862,25 +873,39 @@ $('csv').onclick=()=>shareFile(pane[ledgerKind]+'记账表-'+dayOf()+'.csv',ledg
 
 function showPage(key) {
   if(key===route)return;
-  const next=Object.hasOwn(routes,key)?routes[key]:routes.home;
-  if(page==='normal' || page==='custom'){estimate.memory.rememberAll();saveDraft();}
+  const [name,stage]=key.split('/');
+  const next=Object.hasOwn(routes,name)?routes[name]:routes.home;
+  const continuing=calculator===name;
+  if(page==='normal' || page==='custom'){
+    if(!onResult && stepIndex===0)estimate.memory.rememberAll();
+    saveDraft();
+  }
   if(page==='ledger')ledgerFilters[ledgerKind]={period,orderStatus,platform,term:$('search').value};
   route=key;
   page=next.page;
-  if(page!=='home')selectBusiness(page==='ledger'?'ledger':pathsFor(page));
   profitPage=!!next.profit;
-  const ledger=page==='ledger', home=page==='home';
+  const ledger=page==='ledger', home=page==='home',chooser=page==='chooser';
+  calculator=page==='normal'||page==='custom'?name:'';
+  onResult=!!calculator && stage==='result';
   $('home').hidden=!home;
+  $('chooser').hidden=!chooser;
   $('history').hidden=!ledger;
-  $('pricing').hidden=home || ledger;
+  $('pricing').hidden=!calculator || onResult;
+  $('delivery').hidden=!onResult;
   $('pricing').classList.toggle('profitPage',profitPage);
   $('wordmark').hidden=$('homeActions').hidden=!home;
   $('goHome').hidden=$('routeTitle').hidden=$('routeActions').hidden=home;
-  $('clear').hidden=home || ledger;
+  $('clear').hidden=!calculator || onResult;
+  $('revise').hidden=!onResult;
   $('newSale').hidden=!ledger;
-  text('routeTitle',next.title);
-  document.title=home?'车模助手':next.title+' · 车模助手';
+  $('floatBook').hidden=!onResult;
+  const heading=onResult?pane[page]+(profitPage?'利润明细':'报价方案'):next.title;
+  text('routeTitle',heading);
+  document.title=home?'车模助手':heading+' · 车模助手';
   if(home){renderHome();}
+  else if(chooser){
+    for(const group of $('chooser').children)group.hidden=group.id!==name+'Tools';
+  }
   else if(ledger){
     ledgerKind=next.ledger;
     const saved=ledgerFilters[ledgerKind];
@@ -892,7 +917,6 @@ function showPage(key) {
     void refresh();
   }else{
     kind=page;
-    text('quoteTitle',pane[kind]);
     text('checkHeading',profitPage?'费用与净利':kind==='custom'?'对客报价':'核算结果');
     text('inputPriceLabel',kind==='custom'?'客户成交总卖价':'卖价 / 买家出价');
     $('quickInputs').hidden=!profitPage;
@@ -909,9 +933,28 @@ function showPage(key) {
       $('checkPrice').append($('manualField'),$('bargaining'));
     }
     estimate.memory.close();
-    loadDraft();
-    setupFlow();
+    if(!continuing){
+      loadDraft();
+      setupFlow();
+    }
     updateQuote();
+    const requested=onResult?flow.length:Math.max(0,flow.indexOf(stage));
+    const issue=problemStep();
+    // A stale deep link, back gesture or a cleared draft must not bypass validation.
+    if(issue && flow.indexOf(issue[0])<requested){
+      const path=stepPath(flow.indexOf(issue[0]));
+      history.replaceState(null,'','#'+path);
+      showPage(path);
+      message('stepNotice',issue[1]);
+      $('stepNotice').scrollIntoView({block:'nearest'});
+      return;
+    }
+    if(onResult){
+      $('delivery').prepend($('hero'));
+    }else{
+      $('steps').after($('hero'));
+      displayStep(requested);
+    }
   }
   window.scrollTo(0,0);
   updateFloat();
@@ -950,7 +993,7 @@ function previewBuyerQuote() {
 $('makeQuote').onclick=()=>{
   if(!result || pricedOrder.kind!=='custom')return;
   quoteSource={order:structuredClone(pricedOrder),price:result.price};
-  $('quoteShowPrices').checked=false;
+  $('quoteShowPrices').checked=true;
   previewBuyerQuote();
   openDialog($('customerQuote'));
 };

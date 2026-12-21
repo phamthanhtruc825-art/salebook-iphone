@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="车模助手">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=5">
-  <link rel="icon" type="image/svg+xml" href="./mark.svg?v=5">
-  <link rel="manifest" href="./manifest.webmanifest?v=5">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=6">
+  <link rel="icon" type="image/svg+xml" href="./mark.svg?v=6">
+  <link rel="manifest" href="./manifest.webmanifest?v=6">
   <link rel="stylesheet" href="./style.css">
   <title>车模助手</title>
 </head>
@@ -23,6 +23,7 @@
       <button class="iconButton" id="preferences" aria-label="设置与备份"><i data-icon="settings"></i></button>
     </div>
     <div id="routeActions" class="topActions" hidden>
+      <button id="revise" class="textButton" hidden>修改</button>
       <button id="clear" class="textButton">清空</button><button class="textButton" id="newSale"><i data-icon="plus"></i>记一笔</button>
     </div>
   </div></header>
@@ -32,32 +33,31 @@
     <section id="home" aria-label="主页">
       <div id="updateBanner" class="updateBanner" hidden><div><strong id="updateTitle">发现新版本</strong><small id="updateSummary"></small></div><button class="primary" data-apply-update>立即更新</button></div>
       <article class="homeOverview">
-        <img class="appMark" src="./mark.svg?v=5" alt="" width="112" height="112">
         <dl class="homeMetrics">
           <div><div class="line"><dt>本月总净利</dt><button class="iconButton" id="hideFinance" aria-label="隐藏金额"><i data-icon="eye"></i></button></div><dd id="monthProfit">¥0.00</dd></div>
           <div><dt>待交付定制</dt><dd id="homeWaiting">0 台</dd></div>
         </dl>
       </article>
-      <div class="homeSections">
-        <nav class="business" aria-label="选择业务">
-          <button data-area="direct" aria-pressed="true" aria-controls="directTools">直售车</button>
-          <button data-area="custom" aria-pressed="false" aria-controls="customTools">定制车</button>
-          <button data-area="ledger" aria-pressed="false" aria-controls="ledgerTools">记账本</button>
-        </nav>
-        <section class="homeGroup" id="directTools" aria-label="直售车"><div class="homeGrid">
+      <nav class="business" aria-label="选择业务">
+        <button class="homeTile" data-area="direct"><i data-icon="car"></i><b>直售车</b><span>按成本定价 · 按卖价查利润</span></button>
+        <button class="homeTile" data-area="custom"><i data-icon="wrench"></i><b>定制车</b><span>改装报价 · 核算整单利润</span></button>
+        <button class="homeTile" data-area="ledger"><i data-icon="calc"></i><b>记账本</b><span>直售收支 · 定制排单</span></button>
+      </nav>
+      <p class="caption homeStatus" id="linkHealth" role="status"></p>
+    </section>
+    <section id="chooser" aria-label="选择功能" hidden>
+        <section class="homeGroup" id="directTools" hidden><h2>直售车要怎么算？</h2><div class="homeGrid">
           <button class="homeTile" data-route="direct-price"><i data-icon="tag"></i><b>按档位定卖价</b><span>由成本反推建议价</span></button>
           <button class="homeTile" data-route="direct-profit"><i data-icon="chart"></i><b>输卖价查利润</b><span>计算砍价后的净利</span></button>
         </div></section>
-        <section class="homeGroup" id="customTools" aria-label="定制车" hidden><div class="homeGrid">
-          <button class="homeTile" data-route="custom-price"><i data-icon="wrench"></i><b>报价与定卖价</b><span>按规格生成报价单</span></button>
+        <section class="homeGroup" id="customTools" hidden><h2>定制车要怎么算？</h2><div class="homeGrid">
+          <button class="homeTile" data-route="custom-price"><i data-icon="wrench"></i><b>报价与定卖价</b><span>列出改装项目与对客单价</span></button>
           <button class="homeTile" data-route="custom-profit"><i data-icon="chart"></i><b>输卖价查利润</b><span>核算整单实际盈亏</span></button>
         </div></section>
-        <section class="homeGroup" id="ledgerTools" aria-label="记账本" hidden><div class="homeGrid">
-          <button class="homeTile" data-route="direct-ledger"><i data-icon="book"></i><b>直售车记账本</b><span>收支与交易</span></button>
-          <button class="homeTile" data-route="custom-ledger"><i data-icon="book"></i><b>定制车记账本</b><span>排单与交付</span></button>
+        <section class="homeGroup" id="ledgerTools" hidden><h2>选择要查看的账本</h2><div class="homeGrid">
+          <button class="homeTile" data-route="direct-ledger"><i data-icon="car"></i><b>直售车记账本</b><span>收支与交易</span></button>
+          <button class="homeTile" data-route="custom-ledger"><i data-icon="wrench"></i><b>定制车记账本</b><span>排单与交付</span></button>
         </div></section>
-      </div>
-      <p class="caption homeStatus" id="linkHealth" role="status"></p>
     </section>
     <section id="pricing" hidden>
       <nav id="steps" aria-label="核算步骤"></nav>
@@ -68,7 +68,6 @@
           <strong class="heroPrice" id="quote">—</strong>
           <button class="textButton" id="explain" disabled><i data-icon="info"></i>费用明细</button>
         </div>
-        <img class="appMark" src="./mark.svg?v=5" alt="" width="96" height="96">
         <dl class="heroStats">
           <div><dt id="earnLabel">净利润</dt><dd id="earn">—</dd></div>
           <div><dt>利润率</dt><dd id="profitRate">—</dd></div>
@@ -100,29 +99,6 @@
             <div class="fees"></div>
           </section>
         </div>
-        <div class="stack" id="pricingAside" data-pane="result">
-          <section class="card stack" id="checkPrice">
-            <h2 id="checkHeading">买家砍价</h2>
-            <label class="field" id="manualField"><span id="inputPriceLabel">输入售价查利润</span><span class="amountInput">¥ <input id="manual" inputmode="decimal" placeholder="0.00"></span></label>
-            <div class="adjustments" id="bargaining">
-              <button data-adjust="round">抹零凑整</button><button data-adjust="five">减 5 元</button><button data-adjust="ten">减 10 元</button><button data-adjust="floor">保本价</button>
-            </div>
-            <div class="line itemSummary" id="itemSummary" hidden><div><small>分项汇总报价</small><strong id="itemTotal">—</strong></div><button class="secondary" id="useItems">按分项报价</button></div>
-            <div id="liveResult" class="liveResult" role="status"></div>
-            <dl class="detailList" id="profitBreakdown" hidden></dl>
-            <p id="costError" class="notice" role="status" hidden></p>
-          </section>
-          <section class="card stack" id="plans">
-            <div class="line"><h2>利润档位</h2><button class="textButton" id="adjust">设置档位</button></div>
-            <div class="choiceHead"><span>档位</span><span>建议售价</span><span>净利润</span></div>
-            <div class="choices" aria-label="售价档位"></div>
-          </section>
-          <section class="card stack" id="saleActions">
-            <button id="useQuote" class="primary"><i data-icon="pen"></i><span>带入记账</span></button>
-            <button id="makeQuote" class="secondary" hidden><i data-icon="book"></i>生成客户报价单</button>
-            <button id="crossQuote" class="textButton">带当前资料去查利润</button>
-          </section>
-        </div>
       </div>
       <p id="stepNotice" role="status" class="notice" hidden></p>
       <div class="stepNav" id="stepNav">
@@ -130,13 +106,38 @@
         <button id="nextStep" class="primary">下一步</button>
       </div>
     </section>
+    <section id="delivery" aria-label="核算结果" hidden>
+      <div class="stack" id="pricingAside">
+        <section class="card stack" id="checkPrice">
+          <h2 id="checkHeading">买家砍价</h2>
+          <label class="field" id="manualField"><span id="inputPriceLabel">输入售价查利润</span><span class="amountInput">¥ <input id="manual" inputmode="decimal" placeholder="0.00"></span></label>
+          <div class="adjustments" id="bargaining">
+            <button data-adjust="round">抹零凑整</button><button data-adjust="five">减 5 元</button><button data-adjust="ten">减 10 元</button><button data-adjust="floor">保本价</button>
+          </div>
+          <div class="line itemSummary" id="itemSummary" hidden><div><small>分项汇总报价</small><strong id="itemTotal">—</strong></div><button class="secondary" id="useItems">按分项报价</button></div>
+          <dl id="outgoingItems" class="detailList" hidden></dl>
+          <div id="liveResult" class="liveResult" role="status"></div>
+          <dl class="detailList" id="profitBreakdown" hidden></dl>
+          <p id="costError" class="notice" role="status" hidden></p>
+        </section>
+        <section class="card stack" id="plans">
+          <div class="line"><h2>利润档位</h2><button class="textButton" id="adjust">设置档位</button></div>
+          <div class="choiceHead"><span>档位</span><span>建议售价</span><span>净利润</span></div>
+          <div class="choices" aria-label="售价档位"></div>
+        </section>
+        <section class="card stack" id="saleActions">
+          <button id="useQuote" class="primary"><i data-icon="pen"></i><span>带入记账</span></button>
+          <button id="makeQuote" class="secondary" hidden><i data-icon="download"></i>生成客户报价单</button>
+          <button id="crossQuote" class="textButton">带当前资料去查利润</button>
+        </section>
+      </div>
+    </section>
     <section id="history" hidden>
-
+      <button id="switchLedger" class="textButton">‹ 选择账本</button>
       <div class="card ledgerSummary">
         <div class="line"><h2 id="sumLabel">本月净利润</h2><div class="seg" id="period"><button data-period="day">今天</button><button data-period="month">本月</button><button data-period="all">全部</button></div></div>
         <div class="line ledgerAmount">
           <strong class="heroPrice" id="totalProfit">¥0.00</strong>
-          <img class="appMark" src="./mark.svg?v=5" alt="" width="72" height="72">
         </div>
         <dl class="heroStats">
           <div><dt>成交金额</dt><dd id="sales"></dd></div><div><dt>总支出</dt><dd id="spent"></dd></div><div><dt>成交笔数</dt><dd id="count"></dd></div><div id="waitingMetric" hidden><dt>待交付</dt><dd id="waitingCount"></dd></div>
@@ -256,7 +257,7 @@
   <dialog id="customerQuote" aria-labelledby="customerQuoteTitle">
     <div class="dialogHead"><h2 id="customerQuoteTitle">客户报价单</h2><button type="button" class="iconButton close" aria-label="关闭"><i data-icon="x"></i></button></div>
     <div class="dialogBody stack">
-      <label class="toggle"><span>展示分项对客报价</span><input type="checkbox" id="quoteShowPrices" role="switch"></label>
+      <label class="toggle"><span>显示每项价格</span><input type="checkbox" id="quoteShowPrices" checked role="switch"></label>
       <article id="quotePreview" class="quotePreview"></article>
       <p id="quoteMessage" role="status" class="caption" hidden></p>
       <textarea id="quoteFallback" aria-label="报价文案" readonly hidden></textarea>
