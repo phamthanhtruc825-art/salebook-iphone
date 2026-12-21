@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="车模助手">
+  <defs>
+    <linearGradient id="base" x2="0" y2="1"><stop stop-color="#252525"/><stop offset="1" stop-color="#101010"/></linearGradient>
+    <linearGradient id="silver" x1="0" x2=".6" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#bfbfbf"/></linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="54" fill="url(#base)"/>
+  <path d="M33 147l5-16q2-6 12-8l29-6 25-22q12-10 28-10h17q14 0 26 9l23 21 20 7q5 2 5 9v16h-16a24 24 0 0 0-47 0h-63a24 24 0 0 0-47 0Z" fill="url(#silver)"/>
+  <path d="m88 116 21-18q8-6 21-6h5v24zm54 0V92h7q11 0 22 8l17 16Z" fill="#282828"/>
+  <path d="M145 124h13m-56 12h52M39 133h15m149-3h18" fill="none" stroke="#5e5e5e" stroke-width="3" stroke-linecap="round"/>
+  <g fill="#181818" stroke="#eee" stroke-width="3.4"><circle cx="74" cy="151" r="16"/><circle cx="184" cy="151" r="16"/></g>
+  <g fill="none" stroke="#a9a9a9" stroke-width="2.4" stroke-linecap="round">
+    <circle cx="74" cy="151" r="4"/><path d="M74 147v-6m4 9 6-2m-8 6 4 6m-8-6-4 6m2-10-6-2"/>
+    <circle cx="184" cy="151" r="4"/><path d="M184 147v-6m4 9 6-2m-8 6 4 6m-8-6-4 6m2-10-6-2"/>
+  </g>
+  <path d="M46 184h164" stroke="#444" stroke-width="2" stroke-linecap="round"/>
+</svg>

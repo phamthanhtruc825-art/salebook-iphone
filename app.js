@@ -1,0 +1,1201 @@
+import {cash,amount,gain,margin,percent,decimal,PLATFORMS,PARTS,LEGACY_LABOR,SCALES,STATUS,MAX_TIERS,LIMIT,
+  fresh,settingsOK,settle,suggest,dayOf,totals,ledgerCSV,isEntry,decode,customerQuote,quoteText,activeTargets,quoteSum} from './pricing.js';
+import {preferences} from './operations.js';
+import {openStorage,subscribe,localBook,enqueue,resolveConflict,sync,uid,api,restoreBackup,setLAN,addPhoto,removePhoto,seedDesktop} from './offline.js';
+import {readPreference,storePreference,shareFile,exportPreferences,importPreferences,flushPreferences,inNative,nativeCall} from './device.js';
+import {catalogue,themes,applyTheme,setTheme,resizePhoto} from './appearance.js';
+import {current} from './version-info.js';
+import {startUpdates,checkUpdates,installUpdate} from './updates.js';
+import {paint} from './icons.js';
+import {RATE_PRESETS,SPEC,QUICK_TARGETS,QUICK_STEPS,createTiers} from './catalog.js';
+import {attachVehicleMemory} from './vehicle-memory.js';
+import {attachCalendar} from './calendar.js';
+import {renderQuote,quoteImage} from './quote-card.js';
+
+const $=id=>document.getElementById(id);
+const one=(root,name)=>root.querySelector('[name="'+name+'"]');
+const text=(id,value)=>{$(id).textContent=value;};
+const message=(id,value='')=>{text(id,value);$(id).hidden=!value;};
+const mk=(tag,value,cls)=>{
+  const el=document.createElement(tag);
+  if (value!=null) el.textContent=value;
+  if (cls) el.className=cls;
+  return el;
+};
+const estimate=$('estimate'), form=$('editForm');
+const pane={normal:'直售车',custom:'定制车'};
+const routes={
+  home:{title:'车模助手',page:'home'},
+  'direct-price':{title:'直售 · 按档位定卖价',page:'normal'},
+  'direct-profit':{title:'直售 · 输卖价查利润',page:'normal',profit:true},
+  'custom-price':{title:'定制 · 报价与定卖价',page:'custom'},
+  'custom-profit':{title:'定制 · 输卖价查利润',page:'custom',profit:true},
+  'direct-ledger':{title:'直售车记账本',page:'ledger',ledger:'normal'},
+  'custom-ledger':{title:'定制车记账本',page:'ledger',ledger:'custom'}
+};
+const pathsFor=type=>type==='normal'?'direct':'custom';
+const lanHost=document.querySelector('meta[name=salebook-lan]')?.content;
+let book=fresh(),state,kind='normal',page='home',route,result,pricedOrder;
+let ledgerKind='normal',orderStatus='all',platform='全部',period='month',selected=1,mode='tier',profitPage=false;
+let pendingUpdate=false,storeOK=false,editing=null,displayedQuote,quotePNG,toastTimer,quoteSource;
+const modalFocus=new WeakMap();
+const rateMemory=readRateMemory();
+const freeItems=new Set(['配件','拉花','其他定制']);
+const freeMemory=readLocalMap('salebook.parts.recent');
+const drafts={};
+const vehicleFields=['brand','title','color'];
+const amountFields=['cost','shipping','extra','rate','baseQuote'];
+const baseDraft=()=>({platform:'其他',scale:'',brand:'',title:'',color:'',cost:'',shipping:'',extra:'',
+  rate:'',freeShipping:false,parts:{},specs:{},partQuotes:{},baseQuote:''});
+
+function toast(value) {
+  clearTimeout(toastTimer);
+  message('toast',value);
+  toastTimer=setTimeout(()=>message('toast'),2000);
+}
+function openDialog(dialog) {
+  if (!dialog.open) {
+    modalFocus.set(dialog,document.activeElement);
+    dialog.showModal();
+  }
+  const body=dialog.querySelector(".dialogBody");
+  if(body)body.scrollTop=0;
+}
+document.querySelectorAll('.close').forEach(button=>{
+  button.type='button';
+  button.onclick=()=>button.closest('dialog').close();
+});
+document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',()=>{
+  const previous=modalFocus.get(dialog);
+  if (previous?.isConnected && previous.closest('dialog:not([open])')===null) previous.focus({preventScroll:true});
+}));
+function confirmAction(title,detail) {
+  text('questionTitle',title);
+  text('questionText',detail);
+  const dialog=$('question');
+  dialog.returnValue='cancel';
+  return new Promise(resolve=>{
+    dialog.addEventListener('close',()=>resolve(dialog.returnValue==='ok'),{once:true});
+    openDialog(dialog);
+  });
+}
+
+function buttons(root,labels,callback) {
+  root.replaceChildren(...labels.map(label=>{
+    const button=mk('button',label);
+    button.type='button';
+    button.onclick=()=>callback(label,button);
+    return button;
+  }));
+}
+function mark(root,value) {
+  root.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.textContent===value)));
+}
+function blankAmount(raw) {return raw.trim()===''?0:decimal(raw);}
+function shipField(root) {
+  const control=one(root,'shipping');
+  control.disabled=!one(root,'freeShipping').checked;
+  root.querySelector('.shippingField').hidden=control.disabled;
+  return control.disabled?0:blankAmount(control.value);
+}
+function readLocalMap(key) {
+  try {return JSON.parse(readPreference(key)) ?? {};}catch {return {};}
+}
+function readRateMemory() {return readLocalMap('salebook.rates.recent');}
+function storeFreeMemory() {
+  try {storePreference('salebook.parts.recent',JSON.stringify(freeMemory));}catch{}
+}
+function rememberRate(platform,rate) {
+  if (rate==null)return;
+  rateMemory[platform]=rate;
+  try {storePreference('salebook.rates.recent',JSON.stringify(rateMemory));}catch{}
+}
+function showRateSelection(root) {
+  const rate=decimal(one(root,'rate').value,9999);
+  root.querySelectorAll('.feePresets button').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.rate)===rate)));
+}
+function renderRates(root,refresh) {
+  const buttons=RATE_PRESETS[root.dataset.platform].map(([name,value])=>{
+    const button=mk('button',name+' '+percent(value));
+    button.type='button';button.dataset.rate=String(value);
+    button.onclick=()=>{
+      one(root,'rate').value=String(value/100);
+      root.rateSet=false;
+      rememberRate(root.dataset.platform,value);
+      showRateSelection(root);refresh();
+    };
+    return button;
+  });
+  root.querySelector('.feePresets').replaceChildren(...buttons);
+  showRateSelection(root);
+}
+function defaultsFor(root) {
+  const platform=root.dataset.platform;
+  one(root,'rate').value=String((rateMemory[platform] ?? book.rates[PLATFORMS.indexOf(platform)] ?? 0)/100);
+  root.rateSet=false;
+  showRateSelection(root);
+}
+function moneyField(label,assumedUnit='¥') {
+  const field=mk('label',null,'field');
+  const amountBox=mk('span',assumedUnit,'amountInput');
+  const input=mk('input');
+  input.inputMode='decimal';
+  input.setAttribute('aria-label',label);
+  amountBox.append(input);
+  field.append(mk('span',label),amountBox);
+  return {field,input};
+}
+function setSpecification(root,part,id) {
+  if(!id) {
+    delete root.specs[part];
+    return;
+  }
+  const pair=preferences(book).customPresets[id];
+  root.specs[part]=id;
+  root.parts[part]=cash(pair.cost);
+  root.partQuotes[part]=cash(pair.quote);
+}
+function setupEditor(root,refresh) {
+  const modified=root.querySelector('.modifications');
+  root.parts={};root.partQuotes={};root.specs={};
+  const platforms=root.querySelector('.platforms');
+  buttons(platforms,PLATFORMS,name=>{
+    if (root.dataset.platform===name)return;
+    root.dataset.platform=name;
+    mark(platforms,name);
+    defaultsFor(root);
+    renderRates(root,refresh);
+    refresh();
+  });
+  const scales=root.querySelector('.scales');
+  buttons(scales,SCALES,scale=>{
+    root.dataset.scale=root.dataset.scale===scale?'':scale;
+    mark(scales,root.dataset.scale);
+    refresh();
+  });
+  root.querySelector('.fees').append($('feeTemplate').content.cloneNode(true));
+  root.memory=attachVehicleMemory(root,()=>book,titleParts,refresh);
+
+  const grid=mk('div',null,'partGrid');
+  const rails=mk('div',null,'customRails');
+  const costLane=mk('section',null,'customLane costLane');
+  const quoteLane=mk('section',null,'customLane quoteLane');
+  const laneHead=(name,cls)=>{
+    const head=mk('div',null,'line');
+    head.append(mk('h3',name),mk('strong','—',cls));
+    return head;
+  };
+  const base=moneyField('底车对客价');
+  base.input.name='baseQuote';
+  base.input.placeholder='0.00';
+  costLane.append(laneHead('定制成本栏','partsTotal'),mk('div',null,'partFees'));
+  quoteLane.append(laneHead('定制报价栏','quotesTotal'),base.field,mk('div',null,'partQuotes'));
+  rails.append(costLane,quoteLane);
+  modified.append(mk('h3','改装项目'),grid,rails);
+  PARTS.forEach((item,index)=>{
+    const glyph=['paint','wheel','seat','brake','parts','stripes','emblem','plus'][index];
+    const button=mk('button');
+    button.type='button';
+    const icon=mk('i');
+    icon.dataset.icon=glyph;
+    button.append(icon,mk('span',item));
+    grid.append(button);
+    button.onclick=()=>{
+      if(Object.hasOwn(root.parts,item)) {
+        delete root.parts[item];
+        delete root.partQuotes[item];
+        delete root.specs[item];
+      } else {
+        setSpecification(root,item,SPEC[item][0].id);
+        if (freeItems.has(item) && freeMemory[item]) {
+          const recent=freeMemory[item];
+          if (recent.cost!=null)root.parts[item]=cash(recent.cost);
+          if (recent.quote!=null)root.partQuotes[item]=cash(recent.quote);
+        }
+      }
+      renderParts(root);
+      refresh();
+    };
+  });
+  root.addEventListener('input',event=>{
+    const input=event.target;
+    if(input.id==='manual')return;
+    if(input.dataset.part)root.parts[input.dataset.part]=input.value;
+    if(input.dataset.quotePart)root.partQuotes[input.dataset.quotePart]=input.value;
+    if(input.name==='rate'){
+      root.rateSet=true;
+      showRateSelection(root);
+    }
+    if(root===form && input.name==='kind') {
+      root.dataset.kind=input.value;
+      renderParts(root);
+    }
+    refresh();
+  });
+  one(root,'rate').addEventListener('change',()=>{
+    rememberRate(root.dataset.platform,decimal(one(root,'rate').value,9999));
+  });
+  root.addEventListener('change',event=>{
+    const field=event.target;
+    const part=field.dataset.part ?? field.dataset.quotePart;
+    if(!freeItems.has(part) || decimal(field.value)==null)return;
+    const key=field.dataset.part?'cost':'quote';
+    freeMemory[part]={...freeMemory[part],[key]:decimal(field.value)};
+    storeFreeMemory();
+  });
+  root.renderRates=()=>renderRates(root,refresh);
+}
+function partRow(root,part,forQuote) {
+  const member=mk('div',null,'partRow');
+  const choice=mk('select',null,'specSelect');
+  choice.setAttribute('aria-label',part+(forQuote?'报价规格':'成本规格'));
+  choice.add(new Option('自填或历史值',''));
+  const presets=preferences(book).customPresets;
+  for (const spec of SPEC[part]) {
+    choice.add(new Option(spec.label+' · '+amount(presets[spec.id][forQuote?'quote':'cost']),spec.id));
+  }
+  choice.value=root.specs[part] ?? '';
+  choice.onchange=()=>{
+    const value=choice.value;
+    setSpecification(root,part,value);
+    renderParts(root);
+    const focused=root.querySelector('[aria-label="'+part+(forQuote?'报价规格':'成本规格')+'"]');
+    focused?.focus({preventScroll:true});
+    if(root===form)showEntryPreview();else{updateQuote();saveDraft();}
+  };
+  const {field,input}=moneyField(part+(forQuote?'对客报价':'定制成本'));
+  if(forQuote)input.dataset.quotePart=part;else input.dataset.part=part;
+  input.value=(forQuote?root.partQuotes[part]:root.parts[part]) ?? '';
+  input.placeholder='0.00';
+  member.append(choice,field);
+  return member;
+}
+function renderParts(root) {
+  const isCustom=root.dataset.kind==='custom';
+  const modified=root.querySelector('.modifications');
+  modified.hidden=!isCustom;
+  root.querySelector('.costName').textContent=isCustom?'底车成本':'进货成本';
+  if(root===form)$('customInfo').hidden=!isCustom;
+  if(!isCustom)return;
+  [...modified.querySelectorAll('.partGrid button')].forEach((button,i)=>{
+    button.setAttribute('aria-pressed',String(Object.hasOwn(root.parts,PARTS[i])));
+  });
+  const enabled=PARTS.filter(part=>Object.hasOwn(root.parts,part));
+  const cost=modified.querySelector('.partFees');
+  cost.replaceChildren(...enabled.map(part=>partRow(root,part,false)));
+  modified.querySelector('.partQuotes').replaceChildren(...enabled.map(part=>partRow(root,part,true)));
+  if(root===form && editing?.parts[LEGACY_LABOR] != null) {
+    cost.append(mk('p','历史单列费用 '+amount(editing.parts[LEGACY_LABOR])+' 计入原订单','caption'));
+  }
+}
+function fillForm(root,data) {
+  const values={...baseDraft(),...data};
+  root.dataset.platform=values.platform;
+  root.dataset.scale=values.scale ?? '';
+  root.dataset.kind=values.kind;
+  root.rateSet=values.rateSet ?? (values.rate!=='');
+  root.parts=Object.fromEntries(PARTS.filter(k=>Object.hasOwn(values.parts,k)).map(k=>[k,String(values.parts[k])]));
+  root.partQuotes={...values.partQuotes};
+  root.specs={...values.specs};
+  for (const key of [...vehicleFields,...amountFields])one(root,key).value=values[key] ?? '';
+  one(root,'freeShipping').checked=values.freeShipping;
+  mark(root.querySelector('.platforms'),values.platform);
+  mark(root.querySelector('.scales'),root.dataset.scale);
+  if (!root.rateSet)defaultsFor(root);
+  root.renderRates();
+  renderParts(root);
+}
+function readPartQuotes(root) {
+  const entries=Object.entries(root.partQuotes).filter(([part,value])=>Object.hasOwn(root.parts,part) && value.trim()!=='');
+  return Object.fromEntries(entries.map(([name,value])=>[name,decimal(value)]));
+}
+function getOrder(root) {
+  const isCustom=root.dataset.kind==='custom';
+  const cost=decimal(one(root,'cost').value);
+  const shipping=shipField(root);
+  const extra=blankAmount(one(root,'extra').value);
+  const rawRate=one(root,'rate').value;
+  const rate=rawRate.trim()?decimal(rawRate,9999):0;
+  const currentParts=isCustom?Object.fromEntries(Object.entries(root.parts).map(([name,value])=>[name,decimal(value)])):{};
+  if (isCustom && root===form && editing?.parts[LEGACY_LABOR]!=null) currentParts[LEGACY_LABOR]=editing.parts[LEGACY_LABOR];
+  const partValues=Object.values(currentParts);
+  let details={};
+  if(isCustom) {
+    const partQuotes=readPartQuotes(root);
+    const base=one(root,'baseQuote').value.trim();
+    const baseQuote=base?decimal(base):undefined;
+    root.querySelector('.partsTotal').textContent=partValues.includes(null)?'待填写':amount(partValues.reduce((sum,n)=>sum+n,0));
+    const total=Object.values(partQuotes).reduce((sum,n)=>sum+(n ?? 0),baseQuote ?? 0);
+    const invalid=Object.values(partQuotes).includes(null) || baseQuote===null || total>LIMIT;
+    root.querySelector('.quotesTotal').textContent=invalid?'检查金额':amount(total);
+    if(invalid && !(root===estimate && profitPage))return null;
+    details={specs:{...root.specs},partQuotes:Object.fromEntries(Object.entries(partQuotes).filter(([,value])=>value!=null)),
+      ...(baseQuote==null?{}:{baseQuote})};
+  }
+  if (cost==null || shipping==null || extra==null || rate==null || partValues.includes(null)) return null;
+  return {
+    kind:root.dataset.kind,platform:root.dataset.platform,scale:root.dataset.scale,
+    ...Object.fromEntries(vehicleFields.map(key=>[key,one(root,key).value.trim()])),
+    cost,shipping,extra,rate,parts:currentParts,freeShipping:one(root,'freeShipping').checked,...details
+  };
+}
+function draftFor(data) {
+  return {
+    ...data, rateSet:true,
+    freeShipping:data.freeShipping ?? data.shipping>0,
+    parts:Object.fromEntries(Object.entries(data.parts ?? {}).map(([key,n])=>[key,cash(n)])),
+    partQuotes:Object.fromEntries(Object.entries(data.partQuotes ?? {}).map(([key,n])=>[key,cash(n)])),
+    baseQuote:data.baseQuote==null?'':cash(data.baseQuote),
+    ...Object.fromEntries(['cost','shipping','extra','rate'].map(field=>[field,String(data[field]/100)]))
+  };
+}
+function saveDraft() {
+  if(page!=='normal' && page!=='custom')return;
+  const data={platform:estimate.dataset.platform,scale:estimate.dataset.scale,parts:{...estimate.parts},
+    specs:{...estimate.specs},partQuotes:{...estimate.partQuotes},
+    freeShipping:one(estimate,'freeShipping').checked,rateSet:estimate.rateSet,selected,mode,manual:$('manual').value,
+    art:currentArt};
+  for (const key of [...vehicleFields,...amountFields]) data[key]=one(estimate,key).value;
+  drafts[kind]=data;
+  try {storePreference('salebook.draft.'+kind,JSON.stringify(data));} catch {}
+}
+function loadDraft() {
+  let data=drafts[kind];
+  try {
+    if (!data) {
+      data=JSON.parse(readPreference('salebook.draft.'+kind));
+      if (!data) {
+        const legacy=JSON.parse(readPreference('sales.draft.'+kind));
+        if (legacy?.cost!=null) data=draftFor({...legacy,title:legacy.name ?? ''});
+      }
+    }
+  } catch {}
+  data=data ?? baseDraft();
+  fillForm(estimate,{...data,kind});
+  selected=Number.isInteger(data.selected)?data.selected:1;
+  mode=profitPage?'manual':data.mode==='parts' && kind==='custom'?'parts':'tier';
+  $('manual').value=data.manual ?? '';
+  if(!readPreference('salebook.art'))setArt(catalogue[Number(data.art)]?.id ?? data.art ?? 'm4',false);
+}
+function titleParts(entry) {
+  const tail=entry.title.match(/\s*(?:[·|]\s*)?(1:(?:64|43|24|18))$/);
+  return {name:tail?entry.title.slice(0,tail.index).trim():entry.title,scale:entry.scale || tail?.[1] || ''};
+}
+let currentArt;
+const allArt=()=>[...catalogue,...(state?.photos ?? []).map(photo=>({...photo,group:'我的照片'}))];
+function setArt(id,persist=true) {
+  const item=allArt().find(asset=>asset.id===id) ?? catalogue[0];
+  currentArt=item.id;
+  if(persist)storePreference('salebook.art',item.id);
+  for(const name of ['heroCar','showcaseImage']){
+    const image=$(name);
+    if(image.getAttribute('src')!==item.src)image.src=item.src;
+    if(name==='showcaseImage')image.alt=item.label+' 车模';
+  }
+  text('artLabel',item.label);
+  text('showcaseBrand',item.group);
+  text('showcaseName',item.label);
+}
+function cycleArt(delta) {
+  const choices=allArt();
+  const index=choices.findIndex(item=>item.id===currentArt);
+  setArt(choices[(index+delta+choices.length)%choices.length].id);
+}
+function openGallery(){
+  const groups=new Map();
+  for(const item of allArt()){
+    if(!groups.has(item.group))groups.set(item.group,[]);
+    groups.get(item.group).push(item);
+  }
+  $('artChoices').replaceChildren(...Array.from(groups,([name,items])=>{
+    const block=mk('section',null,'stack'),grid=mk('div',null,'artGrid');
+    for(const item of items){
+      const tile=mk('div',null,'artTile'),button=mk('button');
+      const image=mk('img');image.src=item.src;image.alt='';image.loading='lazy';
+      button.setAttribute('aria-pressed',String(item.id===currentArt));
+      button.append(image,mk('span',item.label));
+      button.onclick=()=>{setArt(item.id);$('gallery').close();};
+      tile.append(button);
+      if(name==='我的照片'){
+        const remove=mk('button','移除','micro danger');
+        remove.setAttribute('aria-label','移除照片 '+item.label);
+        remove.onclick=async()=>{
+          if(!await confirmAction('移除本机照片？',item.label))return;
+          try{adopt(await removePhoto(item.id));openGallery();}
+          catch(error){message('photoStatus',error.message);}
+        };
+        tile.append(remove);
+      }
+      grid.append(tile);
+    }
+    block.append(mk('h3',name),grid);
+    return block;
+  }));
+  message('photoStatus');
+  openDialog($('gallery'));
+}
+$('chooseArt').onclick=$('showcasePicker').onclick=openGallery;
+$('artPrev').onclick=()=>cycleArt(-1);
+$('artNext').onclick=()=>cycleArt(1);
+let swipeX=0,swipeY=0;
+$('showcaseStage').addEventListener('touchstart',event=>{swipeX=event.touches[0].clientX;swipeY=event.touches[0].clientY;},{passive:true});
+$('showcaseStage').addEventListener('touchend',event=>{
+  const dx=event.changedTouches[0].clientX-swipeX,dy=event.changedTouches[0].clientY-swipeY;
+  if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.3)cycleArt(dx<0?1:-1);
+},{passive:true});
+$('photoFile').onchange=async event=>{
+  const file=event.target.files[0];event.target.value='';
+  if(!file || !storeOK)return;
+  try{
+    const photo={id:uid(),label:file.name.replace(/\.[^.]+$/,'').slice(0,50)||'车模实拍',src:await resizePhoto(file)};
+    adopt(await addPhoto(photo));setArt(photo.id);$('gallery').close();toast('照片已存到本机');
+  }catch(error){message('photoStatus',error.message);}
+};
+function renderHome(){
+  const profit=totals(book.entries.filter(row=>row.date.slice(0,7)===dayOf().slice(0,7))).profit;
+  const hidden=readPreference('salebook.hide-finance')==='true';
+  text('monthProfit',hidden?'••••':amount(profit));
+  $('monthProfit').classList.toggle('loss',!hidden && profit<0);
+  text('homeWaiting',book.entries.filter(row=>row.kind==='custom' && row.status==='making').length+' 台');
+  $('hideFinance').setAttribute('aria-pressed',String(hidden));
+  $('hideFinance').setAttribute('aria-label',hidden?'显示金额':'隐藏金额');
+}
+$('hideFinance').onclick=()=>{
+  storePreference('salebook.hide-finance',String(readPreference('salebook.hide-finance')!=='true'));
+  renderHome();
+};
+function showThemes(){
+  const active=applyTheme();
+  $('themeChoices').replaceChildren(...themes.map(([key,label,english,colors])=>{
+    const button=mk('button',null,'themeTile'),swatches=mk('div',null,'swatches');
+    for(const color of colors){const sample=mk('span');sample.style.backgroundColor=color;swatches.append(sample);}
+    button.setAttribute('aria-pressed',String(active===key));
+    button.append(swatches,mk('strong',label),mk('small',english));
+    button.onclick=()=>{setTheme(key);showThemes();$('themeChoices').querySelector('[aria-pressed=true]').focus({preventScroll:true});};
+    return button;
+  }));
+  if(!$('themePicker').open)openDialog($('themePicker'));
+}
+$('themes').onclick=$('themesSettings').onclick=showThemes;
+$('clear').onclick=()=>{
+  fillForm(estimate,{...baseDraft(),kind});
+  selected=1;mode=profitPage?'manual':'tier';$('manual').value='';
+  estimate.memory.close();
+  updateQuote();saveDraft();
+};
+function profitStatus(data) {
+  return (data.profit<0?'亏本 '+amount(Math.abs(data.profit)):'净赚 '+gain(data.profit))+' · 利润率 '+margin(data);
+}
+function updateFloat() {
+  const button=$('useQuote').getBoundingClientRect();
+  const hero=$('hero').getBoundingClientRect();
+  const screen=window.visualViewport?.height ?? innerHeight;
+  const visibleButton=button.bottom>0 && button.top<screen-8;
+  $('floating').hidden=!(innerWidth<780 && page!=='ledger' && page!=='home' && hero.bottom<=0 && result && !visibleButton);
+}
+window.addEventListener('scroll',updateFloat,{passive:true});
+window.addEventListener('resize',updateFloat);
+window.visualViewport?.addEventListener('resize',()=>{
+  const viewport=window.visualViewport;
+  document.documentElement.style.setProperty('--visual-height',viewport.height+'px');
+  document.documentElement.style.setProperty('--keyboard-inset',Math.max(0,innerHeight-viewport.height-viewport.offsetTop)+'px');
+  updateFloat();
+});
+$('jumpQuote').onclick=()=>$('hero').scrollIntoView({block:'start'});
+$('floatBook').onclick=()=>openQuoteEntry();
+
+function updateQuote() {
+  if(page!=='normal' && page!=='custom')return;
+  const order=getOrder(estimate);
+  pricedOrder=order;
+  const floor=order&&suggest(order,0);
+  const targets=activeTargets(book,kind);
+  const tiers=targets.map(target=>order&&suggest(order,target));
+  const itemPrice=order ? quoteSum(order):null;
+  $('itemSummary').hidden=kind!=='custom' || profitPage;
+  text('itemTotal',itemPrice==null?'—':amount(itemPrice));
+  $('useItems').disabled=itemPrice==null;
+  $('useItems').setAttribute('aria-pressed',String(mode==='parts'));
+  selected=Math.max(0,Math.min(selected,tiers.length-1));
+  if(mode==='tier' && !tiers[selected] && tiers.some(Boolean)) selected=tiers.findIndex(Boolean);
+  const quoteInput=$('manual').value.trim();
+  const manual=decimal(quoteInput);
+  result=mode==='tier'?tiers[selected]:order && mode==='parts' && itemPrice!=null?settle(order,itemPrice):order && mode==='manual' && manual!=null?settle(order,manual):null;
+  const label=profitPage?(result?.profit<0?'亏本差额':'实得净利润'):mode==='parts'?'分项总报价':'建议卖价';
+  text('earnLabel',profitPage?'总成本支出':'净利润');
+  text('priceLabel',label);
+  text('quote',result?(profitPage?gain(result.profit):amount(result.price)):'—');
+  $('quote').classList.toggle('loss',profitPage && result?.profit<0);
+  $('quote').classList.toggle('long',!!result && result.price>=10000000);
+  text('earn',result?(profitPage?amount(result.spent):gain(result.profit)):'—');
+  text('profitRate',result?margin(result):'—');
+  text('floor',floor?amount(floor.price):'—');
+  text('heroFee',result?amount(result.service):'—');
+  $('earn').classList.toggle('loss',!profitPage && result?.profit<0);
+  $('manual').placeholder=tiers[selected]?cash(tiers[selected].price):'0.00';
+  const feedback=$('liveResult');
+  feedback.classList.toggle('loss',result?.profit<0);
+  feedback.textContent=result
+    ? profitStatus(result)+' · 总成本 '+amount(result.spent)+' · 平台扣费 '+amount(result.service)
+    : '填好成本与售价后计算净利润';
+  $('profitBreakdown').replaceChildren(...(profitPage && result?breakdown(order,result):[]));
+  $('profitBreakdown').hidden=!profitPage || !result;
+  message('costError',mode==='manual' && quoteInput && manual==null
+    ? '请输入有效售价，最多两位小数。'
+    : order ? !profitPage && tiers.some(row=>!row)?'部分档位超出可报价金额范围。':''
+      : one(estimate,'cost').value ? '请检查成本、运费、费率和已选定制项金额。':'');
+  const choices=document.querySelector('.choices');
+  if(choices.children.length!==tiers.length) {
+    choices.replaceChildren(...tiers.map((_,i)=>{
+      const button=mk('button',null,'choice');
+      button.append(mk('span',(i+1)+' 档'),mk('strong'),mk('span'));
+      button.onclick=()=>{selected=i;mode='tier';updateQuote();saveDraft();};
+      return button;
+    }));
+  }
+  [...choices.children].forEach((button,i)=>{
+    button.disabled=!tiers[i];
+    button.setAttribute('aria-pressed',String(mode==='tier'&&selected===i));
+    button.children[1].textContent=tiers[i]?amount(tiers[i].price):'—';
+    button.children[2].textContent='+'+amount(targets[i]);
+  });
+  document.querySelectorAll('[data-adjust]').forEach(button=>button.disabled=button.dataset.adjust==='floor'?!floor:!result);
+  $('useQuote').disabled=!result || !storeOK;
+  $('floatBook').disabled=$('useQuote').disabled;
+  $('makeQuote').disabled=!result;
+  $('explain').disabled=!result;
+  text('floatPrice',result?amount(result.price):'');
+  text('floatGain',result?(result.profit<0?'亏本 '+amount(-result.profit):'净利 '+gain(result.profit)):'');
+  $('floatGain').classList.toggle('loss',result?.profit<0);
+  updateFloat();
+}
+$('useItems').onclick=()=>{
+  const price=pricedOrder?quoteSum(pricedOrder):null;
+  if(price==null)return;
+  mode='parts';$('manual').value='';updateQuote();saveDraft();
+};
+$('manual').oninput=()=>{mode='manual';updateQuote();saveDraft();};
+document.querySelectorAll('[data-adjust]').forEach(button=>button.onclick=()=>{
+  const operation=button.dataset.adjust;
+  const base=result?.price;
+  const price={
+    floor:pricedOrder?suggest(pricedOrder,0)?.price:null,
+    round:base==null?null:Math.floor(base/100)*100,
+    five:base==null?null:Math.max(0,base-500),
+    ten:base==null?null:Math.max(0,base-1000)
+  }[operation];
+  if(price==null)return;
+  $('manual').value=cash(price);mode='manual';updateQuote();saveDraft();
+});
+function breakdown(order,calculation) {
+  const detail=[
+    [order.kind==='custom'?'底车成本':'进货成本',order.cost],
+    ...Object.entries(order.parts),['卖家运费',order.shipping],['包装及其他',order.extra],
+    ['平台服务费 '+percent(order.rate),calculation.service],['总支出',calculation.spent],['净利润',calculation.profit]
+  ];
+  return detail.map(([name,value])=>{
+    const row=mk('div');row.append(mk('dt',name),mk('dd',amount(value),name==='净利润' && value<0?'loss':null));return row;
+  });
+}
+$('explain').onclick=()=>{
+  if(!pricedOrder || !result)return;
+  $('breakdown').replaceChildren(...breakdown(pricedOrder,result));
+  openDialog($('details'));
+};
+function showEntryPreview() {
+  const order=getOrder(form);
+  const price=decimal(one(form,'price').value);
+  const result=order && price!=null ? settle(order,price):null;
+  text('balance',result?profitStatus(result)+' · 总支出 '+amount(result.spent):'填好成本与成交价后显示盈亏');
+  $('balance').classList.toggle('loss',result?.profit<0);
+}
+function openEntry(entry=null,quoteOrder=null,price=null) {
+  editing=entry;
+  const source=entry ?? quoteOrder;
+  const order=source?draftFor(source):{...baseDraft(),kind:page==='ledger'?ledgerKind:kind};
+  if(entry){
+    const {name,scale}=titleParts(entry);
+    order.title=name;
+    order.scale=scale;
+  }
+  form.memory.close();
+  fillForm(form,order);
+  one(form,'kind').value=order.kind;
+  one(form,'price').value=entry?cash(entry.price):price!=null?cash(price):'';
+  one(form,'date').value=entry?.date ?? dayOf();
+  one(form,'status').value=entry?.status ?? (entry?'delivered':'making');
+  one(form,'customer').value=entry?.customer ?? '';
+  one(form,'note').value=entry?.note ?? '';
+  text('editTitle',entry?'编辑交易':'记一笔');
+  $('remove').hidden=!entry;
+  message('entryError');
+  showEntryPreview();
+  openDialog($('editor'));
+}
+function openQuoteEntry() {
+  if(!storeOK || !pricedOrder || !result)return;
+  openEntry(null,pricedOrder,result.price);
+}
+$('useQuote').onclick=openQuoteEntry;
+$('newSale').onclick=()=>openEntry();
+
+async function saveLocal(ops) {
+  if (!storeOK) throw Error('本机存储不可用，未保存');
+  const next=await enqueue(ops);
+  adopt(next);
+  void refresh();
+  return next;
+}
+form.onsubmit=async event=>{
+  event.preventDefault();
+  if($('saveEntry').disabled)return;
+  form.memory.rememberAll();
+  const data=getOrder(form),price=decimal(one(form,'price').value);
+  if(!data || price==null)return message('entryError','请填写有效的成本、成交价和费用。');
+  const original=editing;
+  const row={...data,price,id:original?.id ?? uid(),date:one(form,'date').value,time:original?.time ?? Date.now()};
+  if(row.kind==='custom') {
+    row.status=one(form,'status').value;
+    row.customer=one(form,'customer').value.trim();
+    row.note=one(form,'note').value.trim();
+  }
+  if(!isEntry(row))return message('entryError','请检查日期和交易内容。');
+  $('saveEntry').disabled=true;
+  try {
+    await saveLocal([{type:'entry',key:row.id,before:original,after:row}]);
+    $('editor').close();
+    navigate(pathsFor(row.kind)+'-ledger');
+    orderStatus='all';platform='全部';$('search').value='';
+    if (!visible(row))period='all';
+    renderBook();
+    toast('已保存到本机');
+  } catch(error){message('entryError',error.message);}
+  finally{$('saveEntry').disabled=false;}
+};
+$('remove').onclick=async()=>{
+  const entry=editing;
+  if(!entry || !await confirmAction('删除这笔记录？',entry.title || '删除后将从记账本移除。'))return;
+  try {
+    await saveLocal([{type:'entry',key:entry.id,before:entry,after:null}]);
+    $('editor').close();
+    toast('已删除');
+  } catch(error){message('entryError',error.message);}
+};
+
+function visible(row) {
+  if(row.kind!==ledgerKind)return false;
+  if(ledgerKind==='custom' && orderStatus!=='all' && (row.status ?? 'delivered')!==orderStatus)return false;
+  const today=dayOf();
+  if(period==='day' && row.date!==today || period==='month' && row.date.slice(0,7)!==today.slice(0,7))return false;
+  if(platform!=='全部' && row.platform!==platform)return false;
+  const term=$('search').value.trim().toLocaleLowerCase();
+  return !term || [row.title,row.brand,row.color,row.scale,row.customer,row.note].some(value=>value?.toLocaleLowerCase().includes(term));
+}
+function filtered() {
+  return book.entries.filter(visible).sort((a,b)=>b.date.localeCompare(a.date)||b.time-a.time);
+}
+function queryEntry(row) {
+  const parsed=titleParts(row);
+  return {...row,title:parsed.name,scale:parsed.scale};
+}
+function renderBook() {
+  if(page!=='ledger')return;
+  const rows=filtered(), sum=totals(rows);
+  const custom=ledgerKind==='custom';
+  document.querySelectorAll('[data-ledger]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.ledger===ledgerKind)));
+  document.querySelectorAll('[data-state]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.state===orderStatus)));
+  document.querySelectorAll('[data-period]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.period===period)));
+  mark($('filter'),platform);
+  text('ledgerTitle',custom?'定制车排单与成交':'直售车成交明细');
+  text('sumLabel',{day:'今日净利润',month:'本月净利润',all:'累计净利润'}[period]);
+  text('totalProfit',amount(sum.profit));$('totalProfit').classList.toggle('loss',sum.profit<0);
+  text('sales',amount(sum.price));text('spent',amount(sum.spent));text('count',rows.length+' 笔');
+  text('waitingCount',book.entries.filter(row=>row.kind==='custom' && row.status==='making').length+' 台');
+  $('waitingMetric').hidden=!custom;
+  $('states').hidden=!custom;
+  $('search').placeholder=custom?'搜索车型、品牌、颜色、客户或备注':'搜索车型、品牌或颜色';
+  $('clearSearch').hidden=!$('search').value;
+  $('empty').hidden=!!rows.length;
+  $('csv').disabled=!rows.length;
+  $('newSale').disabled=!storeOK;
+  $('normalTable').hidden=custom || !rows.length;
+  $('customTable').hidden=!custom || !rows.length;
+  const active=$(custom?'customTable':'normalTable');
+  active.replaceChildren(...rows.map(row=>{
+    const item=mk('article',null,'ledgerRow'),button=mk('button',null,'ledgerOpen');
+    const calculation=settle(row,row.price),model=queryEntry(row);
+    const image=mk('img');image.src=modelArt(model.title).src;image.alt='';image.loading='lazy';
+    const identity=mk('div',null,'rowIdentity');
+    const name=[model.brand,model.title].filter(Boolean).join(' · ') || '未命名车模';
+    identity.append(mk('strong',name),mk('small',[model.color,model.scale,row.platform].filter(Boolean).join(' · ')));
+    const tags=mk('div',null,'rowTags');
+    tags.append(mk('span',row.date));
+    if(custom)tags.append(mk('span',STATUS[row.status] ?? '已交付'));
+    identity.append(tags);
+    const figures=mk('div',null,'rowFigures');
+    figures.append(mk('strong',gain(calculation.profit),calculation.profit<0?'loss':null),mk('small','成交 '+amount(row.price)));
+    button.append(image,identity,figures);
+    button.setAttribute('aria-label','查看交易 '+name);
+    button.onclick=()=>openEntry(row);
+    item.append(button);
+    if(custom && row.status==='making') {
+      const deliver=mk('button','标记已交付','micro primary deliver');
+      deliver.onclick=async()=>{
+        deliver.disabled=true;
+        try{
+          await saveLocal([{type:'entry',key:row.id,before:row,after:{...row,status:'delivered'}}]);
+          toast('已标记交付');
+        }catch(error){toast(error.message);deliver.disabled=false;}
+      };
+      item.append(deliver);
+    }
+    return item;
+  }));
+}
+function modelArt(title) {
+  const clean=title.toLowerCase().replace(/[\s-]+/g,'');
+  const aliases={m3:['e30','m3'],gt3rs:['gt3rs'],carrera:['911'],countach:['countach','康塔什'],
+    amggt:['amggt'],g63:['g63'],r34:['r34']};
+  for(const id of ['gt3rs','carrera','amggt','g63','rs6','r34','f40','countach','supra','ae86','nsx','rx7','x3','x5','x7','m3','m4','series3','series5','series7']){
+    const terms=aliases[id] ?? [id,id.replace('series','')+'系'];
+    if(terms.some(term=>clean.includes(term)))return catalogue.find(asset=>asset.id===id);
+  }
+  return catalogue[0];
+}
+const ledgerFilters={};
+$('search').oninput=renderBook;
+$('clearSearch').onclick=()=>{$('search').value='';renderBook();$('search').focus();};
+document.querySelectorAll('[data-state]').forEach(btn=>btn.onclick=()=>{
+  orderStatus=btn.dataset.state;
+  if(orderStatus==='making')period='all';
+  renderBook();
+});
+document.querySelectorAll('[data-period]').forEach(button=>button.onclick=()=>{
+  period=button.dataset.period;renderBook();
+});
+buttons($('filter'),['全部',...PLATFORMS],name=>{platform=name;renderBook();});
+$('csv').onclick=()=>shareFile(pane[ledgerKind]+'记账表-'+dayOf()+'.csv',ledgerCSV(filtered().map(queryEntry),ledgerKind),'text/csv;charset=utf-8').catch(error=>toast(error.message));
+
+function showPage(key) {
+  if(key===route)return;
+  const next=Object.hasOwn(routes,key)?routes[key]:routes.home;
+  if(page==='normal' || page==='custom'){estimate.memory.rememberAll();saveDraft();}
+  if(page==='ledger')ledgerFilters[ledgerKind]={period,orderStatus,platform,term:$('search').value};
+  route=key;
+  page=next.page;
+  profitPage=!!next.profit;
+  const ledger=page==='ledger', home=page==='home';
+  $('home').hidden=!home;
+  $('history').hidden=!ledger;
+  $('pricing').hidden=home || ledger;
+  $('pricing').classList.toggle('profitPage',profitPage);
+  $('wordmark').hidden=$('homeActions').hidden=!home;
+  $('goHome').hidden=$('routeTitle').hidden=$('routeActions').hidden=home;
+  $('clear').hidden=home || ledger;
+  $('newSale').hidden=!ledger;
+  text('routeTitle',next.title);
+  document.title=home?'车模助手':next.title+' · 车模助手';
+  if(home){renderHome();}
+  else if(ledger){
+    ledgerKind=next.ledger;
+    const saved=ledgerFilters[ledgerKind];
+    period=saved?.period ?? 'month';
+    orderStatus=saved?.orderStatus ?? 'all';
+    platform=saved?.platform ?? '全部';
+    $('search').value=saved?.term ?? '';
+    renderBook();
+    void refresh();
+  }else{
+    kind=page;
+    text('quoteTitle',pane[kind]);
+    text('baseCostTitle',kind==='custom'?(profitPage?'改装成本':'基础与定制成本'):'进货成本');
+    $('baseCostTitle').parentElement.hidden=profitPage && kind==='normal';
+    text('checkHeading',profitPage?'费用与净利':kind==='custom'?'对客报价':'核算结果');
+    text('inputPriceLabel',kind==='custom'?'客户成交总卖价':'卖价 / 买家出价');
+    $('quickInputs').hidden=!profitPage;
+    $('manualField').hidden=$('bargaining').hidden=!profitPage;
+    $('plans').hidden=profitPage;
+    $('makeQuote').hidden=kind!=='custom' || profitPage;
+    $('hero').querySelector('.heroCar').hidden=profitPage;
+    $('feeMetric').hidden=!profitPage || kind!=='custom';
+    estimate.querySelector('.quoteLane').hidden=profitPage;
+    $('useQuote').querySelector('span').textContent=profitPage?'按此成交价记账':kind==='custom'?'按当前报价记账':'按此建议价记账';
+    text('crossQuote',profitPage?'带当前资料去定卖价':'带当前资料去查利润');
+    if(profitPage)$('quickInputs').append($('manualField'),$('primaryCost'),$('bargaining'));
+    else{
+      $('costSlot').append($('primaryCost'));
+      $('checkPrice').append($('manualField'),$('bargaining'));
+    }
+    estimate.memory.close();
+    loadDraft();
+    updateQuote();
+  }
+  window.scrollTo(0,0);
+  updateFloat();
+}
+const currentRoute=()=>location.hash.slice(1) || 'home';
+function navigate(key) {
+  if(key!==currentRoute())location.hash=key==='home'?'':key;
+  showPage(key);
+}
+window.addEventListener('hashchange',()=>showPage(currentRoute()));
+document.querySelectorAll('[data-route]').forEach(tile=>tile.onclick=()=>navigate(tile.dataset.route));
+$('goHome').onclick=()=>navigate('home');
+$('crossQuote').onclick=()=>{
+  if(!profitPage && result)$('manual').value=cash(result.price);
+  navigate(pathsFor(kind)+(profitPage?'-price':'-profit'));
+};
+
+function previewBuyerQuote() {
+  if(!quoteSource)return;
+  displayedQuote=customerQuote(quoteSource.order,quoteSource.price,$('quoteShowPrices').checked);
+  renderQuote($('quotePreview'),displayedQuote);
+  message('quoteMessage');
+  $('quoteFallback').hidden=true;
+  $('quoteImageFallback').hidden=true;
+  if($('quoteImageFallback').src.startsWith('blob:'))URL.revokeObjectURL($('quoteImageFallback').src);
+  $('quoteImageFallback').removeAttribute('src');
+  const current=displayedQuote;
+  quotePNG=null;
+  $('saveQuote').disabled=true;
+  void quoteImage(current).then(blob=>{
+    if (displayedQuote!==current) return;
+    quotePNG=blob;
+    $('saveQuote').disabled=false;
+  }).catch(error=>message('quoteMessage',error.message));
+}
+$('makeQuote').onclick=()=>{
+  if(!result || pricedOrder.kind!=='custom')return;
+  quoteSource={order:structuredClone(pricedOrder),price:result.price};
+  $('quoteShowPrices').checked=false;
+  previewBuyerQuote();
+  openDialog($('customerQuote'));
+};
+$('quoteShowPrices').onchange=previewBuyerQuote;
+$('copyQuote').onclick=async()=>{
+  const quote=quoteText(displayedQuote);
+  try {
+    if(inNative)await nativeCall('copy',{text:quote});
+    else await navigator.clipboard.writeText(quote);
+    message('quoteMessage','已复制报价文案');
+  } catch {
+    const fallback=$('quoteFallback');
+    fallback.value=quote;
+    fallback.rows=quote.split('\n').length;
+    fallback.hidden=false;
+    fallback.select();
+    message('quoteMessage','长按选中文字，然后复制。');
+  }
+};
+$('saveQuote').onclick=async()=>{
+  const button=$('saveQuote');
+  button.disabled=true;
+  try {
+    if(!quotePNG)return;
+    const img=$('quoteImageFallback');
+    if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);
+    img.src=URL.createObjectURL(quotePNG);img.hidden=false;
+    await shareFile('车模报价单-'+dayOf()+'.png',quotePNG,'image/png');
+    message('quoteMessage','可通过系统菜单保存，或长按图片。');
+  } catch(error){message('quoteMessage',error.message);}
+  finally{button.disabled=false;}
+};
+
+let optionsStart, tierDraft;
+let editingTiers='normal';
+for(let count=1;count<=MAX_TIERS;count++) $('tierCount').add(new Option(count+' 档',String(count)));
+
+function settingField(name,value,unit='¥',choices=[]) {
+  const {field,input}=moneyField(name,unit);
+  input.value=typeof value==='number'?String(value/100):value;
+  if(!choices.length)return field;
+  const wrapper=mk('div',null,'quickMoney');
+  const select=mk('select',null,'quickSelect');
+  select.setAttribute('aria-label',name+'快选');
+  select.add(new Option('快选金额',''));
+  choices.forEach(value=>select.add(new Option(unit+value,String(value))));
+  select.onchange=()=>{
+    if(!select.value)return;
+    input.value=select.value;
+    select.value='';
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  wrapper.append(field,select);
+  return wrapper;
+}
+function stashTierInputs() {
+  const draft=tierDraft[editingTiers];
+  draft.targets=[...$('targetFields').querySelectorAll('input')].map(input=>input.value);
+  draft.generator=[...$('generatorAmounts').querySelectorAll('input')].map(input=>input.value);
+}
+function renderTierInputs() {
+  const draft=tierDraft[editingTiers];
+  document.querySelectorAll('[data-tier-kind]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.tierKind===editingTiers)));
+  $('tierCount').value=String(draft.targets.length);
+  $('targetFields').replaceChildren(...draft.targets.map((value,i)=>
+    settingField('第 '+(i+1)+' 档',value,'¥',QUICK_TARGETS[editingTiers])));
+  $('generatorAmounts').replaceChildren(
+    settingField('起始金额',draft.generator[0],'¥',QUICK_TARGETS[editingTiers]),
+    settingField('档位间隔',draft.generator[1],'¥',QUICK_STEPS[editingTiers])
+  );
+}
+$('tierCount').onchange=()=>{
+  stashTierInputs();
+  const size=Number($('tierCount').value);
+  const draft=tierDraft[editingTiers];
+  const step=decimal(draft.generator[1]) || (editingTiers==='custom'?10000:1000);
+  draft.targets=draft.targets.slice(0,size);
+  while(draft.targets.length<size) {
+    const previous=decimal(draft.targets.at(-1) ?? '0') ?? 0;
+    draft.targets.push(cash(Math.min(LIMIT,previous+step)));
+  }
+  renderTierInputs();
+};
+$('generateTiers').onclick=()=>{
+  stashTierInputs();
+  const draft=tierDraft[editingTiers];
+  const value=createTiers(Number($('tierCount').value),decimal(draft.generator[0]),decimal(draft.generator[1]),MAX_TIERS);
+  if(!value)return message('optionError','起始金额和档位间隔须为正数，且最高档不能超过金额上限。');
+  draft.targets=value.map(cash);
+  renderTierInputs();
+  message('optionError');
+};
+document.querySelectorAll('[data-tier-kind]').forEach(btn=>btn.onclick=()=>{
+  stashTierInputs();editingTiers=btn.dataset.tierKind;renderTierInputs();message('optionError');
+});
+function showSettings(panel) {
+  document.querySelectorAll('[data-settings]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.settings===panel)));
+  $('optionsBody').querySelectorAll('[data-panel]').forEach(section=>section.hidden=section.dataset.panel!==panel);
+  $('optionsFoot').hidden=panel==='backup' || panel==='general';
+  $('optionsBody').scrollTop=0;
+}
+document.querySelectorAll('[data-settings]').forEach(btn=>btn.onclick=()=>showSettings(btn.dataset.settings));
+
+function renderPresetFields(presets) {
+  const groups=Object.entries(SPEC).map(([part,specs])=>{
+    const group=mk('details',null,'presetGroup');
+    group.append(mk('summary',part));
+    const body=mk('div',null,'stack');
+    for(const spec of specs) {
+      if(spec.label!==part)body.append(mk('h4',spec.label));
+      const grid=mk('div',null,'settingsGrid');
+      const pair=presets[spec.id];
+      for(const [field,name] of [['cost','内部成本'],['quote','对客报价']]) {
+        const control=settingField(name,pair[field]);
+        control.querySelector('input').setAttribute('aria-label',spec.label+' '+name);
+        control.querySelector('input').dataset.preset=spec.id;
+        control.querySelector('input').dataset.field=field;
+        grid.append(control);
+      }
+      body.append(grid);
+    }
+    group.append(body);
+    return group;
+  });
+  $('customFields').replaceChildren(...groups);
+}
+function openOptions(panel='tiers') {
+  optionsStart=structuredClone(preferences(book));
+  tierDraft=Object.fromEntries(['normal','custom'].map(key=>{
+    const targets=activeTargets(optionsStart,key);
+    return [key,{targets:targets.map(cash),generator:[cash(targets[0]),cash(targets.length>1?targets[1]-targets[0]:targets[0])]}];
+  }));
+  editingTiers=page==='custom' || page==='ledger' && ledgerKind==='custom'?'custom':'normal';
+  renderTierInputs();
+  $('rateFields').replaceChildren(...PLATFORMS.map((name,i)=>settingField(name,optionsStart.rates[i],'%')));
+  renderPresetFields(optionsStart.customPresets);
+  message('optionError');message('backupStatus');
+  showSettings(panel);
+  openDialog($('options'));
+}
+$('preferences').onclick=()=>openOptions('general');
+$('adjust').onclick=()=>openOptions();
+$('editRates').onclick=()=>openOptions('rates');
+$('adjustForm').onsubmit=async event=>{
+  event.preventDefault();
+  stashTierInputs();
+  const targets=tierDraft.normal.targets.map(x=>decimal(x));
+  const customTargets=tierDraft.custom.targets.map(x=>decimal(x));
+  const rates=[...$('rateFields').querySelectorAll('input')].map(input=>decimal(input.value,9999));
+  const customPresets=structuredClone(optionsStart.customPresets);
+  for(const input of $('customFields').querySelectorAll('input'))customPresets[input.dataset.preset][input.dataset.field]=decimal(input.value);
+  const after={...optionsStart,targets,customTargets,rates,customPresets};
+  if(!settingsOK(targets) || !settingsOK(customTargets))return message('optionError','两套档位都须为从小到大排列的正金额。');
+  if(rates.includes(null) || Object.values(customPresets).some(x=>x.cost==null || x.quote==null))return message('optionError','请检查费率与定制预设金额。');
+  const submit=event.submitter;
+  if(submit.disabled)return;
+  submit.disabled=true;
+  try {
+    await saveLocal([{type:'settings',before:optionsStart,after}]);
+    rates.forEach((rate,i)=>{if(rate!==optionsStart.rates[i])rememberRate(PLATFORMS[i],rate);});
+    for (const part of freeItems) {
+      const id=SPEC[part][0].id;
+      for(const side of ['cost','quote']) {
+        if(freeMemory[part] && customPresets[id][side]!==optionsStart.customPresets[id][side])delete freeMemory[part][side];
+      }
+    }
+    storeFreeMemory();
+    if(!estimate.rateSet)defaultsFor(estimate);
+    updateQuote();saveDraft();$('options').close();toast('设置已保存');
+  } catch(error){message('optionError',error.message);}
+  finally{submit.disabled=false;}
+};
+$('backup').onclick=async()=>{
+  try{
+    saveDraft();
+    if(!state)throw Error('本机账本尚未读取');
+    if(inNative)await flushPreferences();
+    const file={format:'salebook-portable',version:1,created:new Date().toISOString(),
+      book,prefs:exportPreferences(),photos:state.photos};
+    await shareFile('车模助手完整备份-'+dayOf()+'.json',JSON.stringify(file),'application/json');
+  }catch(error){message('backupStatus',error.message);}
+};
+$('restore').onclick=()=>$('file').click();
+$('file').onchange=async event=>{
+  const file=event.target.files[0];
+  event.target.value='';
+  if(!file)return;
+  try {
+    if(file.size>25*1024*1024)throw Error('备份超过 25 MB');
+    const raw=JSON.parse(await file.text()),portable=raw?.format==='salebook-portable';
+    if(portable && raw.version!==1)throw Error('备份版本不受支持');
+    const data=decode(JSON.stringify(portable?raw.book:raw));
+    const description='备份包含 '+data.entries.length+' 笔交易。同编号交易保留本机版本，定价预设将采用备份中的配置。'+(portable?' 也会恢复词库、照片与偏好。':'');
+    if(!await confirmAction('合并账本？',description))return;
+    const before=book.entries.length;
+    const next=await restoreBackup(data,portable?raw.photos:[],true);
+    if(portable)await importPreferences(raw.prefs);
+    adopt(next);
+    Object.keys(drafts).forEach(key=>delete drafts[key]);
+    Object.keys(rateMemory).forEach(key=>delete rateMemory[key]);
+    Object.assign(rateMemory,readRateMemory());
+    Object.keys(freeMemory).forEach(key=>delete freeMemory[key]);
+    Object.assign(freeMemory,readLocalMap('salebook.parts.recent'));
+    applyTheme();setArt(readPreference('salebook.art'),false);
+    if(page==='normal'||page==='custom'){loadDraft();updateQuote();}
+    message('backupStatus','已合并 '+(book.entries.length-before)+' 笔交易');
+  } catch(error){message('backupStatus',error.message);}
+};
+$('lanSwitch').hidden=!lanHost;
+$('importDesktop').hidden=!lanHost;
+$('lan').hidden=lanHost!=='desktop';
+text('lanInfo',lanHost?'账本默认保存在本机。启用后才连接当前地址的电脑服务。':'如需迁移先前电脑或手机上的记录，请从原入口导出，再从“备份迁移”导入。');
+$('lanEnabled').onchange=async()=>{
+  try{adopt(await setLAN($('lanEnabled').checked));void refresh();}
+  catch(error){$('lanEnabled').checked=!!state?.lan;toast(error.message);}
+};
+$('importDesktop').onclick=async()=>{
+  try{
+    const remote=await api('book');
+    if(!await confirmAction('导入电脑账本？','将合并 '+remote.book.entries.length+' 笔记录并导入电脑定价预设。'))return;
+    adopt(await restoreBackup(remote.book,[],true));toast('电脑账本已合并到本机');
+  }catch(error){toast(error.message);}
+};
+let normalShare;
+async function sharePhone(payload) {
+  const btn=$('share');
+  btn.disabled=true;
+  try {
+    const {link,phone}=await api('share',payload);
+    normalShare=link;
+    const active=phone || link;
+    $('shared').hidden=!active;
+    $('share').hidden=!!phone;
+    text('phoneLink',active?.url ?? '');
+    if(active)$('phoneQR').src=active.qr;
+    text('share',link?'关闭在线试用':'开启 30 分钟在线试用');
+    text('phoneStatus',phone
+      ? '在同一 Wi-Fi 下扫码，用 Safari 打开并添加到主屏幕。首次请先信任电脑生成的根证书。应用打开后等待离线准备完成。'
+      : '离线版需要先在电脑配置稳定的 HTTPS 地址。临时二维码仅支持在线试用，请使用可信 Wi-Fi。');
+  } catch(error){text('phoneStatus',error.message);}
+  finally{btn.disabled=false;}
+}
+$('lan').onclick=()=>{openDialog($('phone'));void sharePhone();};
+$('share').onclick=()=>sharePhone({on:!normalShare});
+
+function adopt(next) {
+  const oldRate=book.rates[PLATFORMS.indexOf(estimate.dataset.platform)];
+  state=next;
+  book=next.book;
+  if(!estimate.rateSet && oldRate!==book.rates[PLATFORMS.indexOf(estimate.dataset.platform)])defaultsFor(estimate);
+  $('lanEnabled').checked=state.lan;
+  $('syncNow').hidden=!state.lan;
+  if(!state.lan)text('syncText','已保存到本机');
+  if(!currentArt || !allArt().some(item=>item.id===currentArt))setArt(readPreference('salebook.art'),false);
+  updateQuote();renderBook();renderHome();
+  renderConflicts();
+}
+function renderConflicts() {
+  const host=$('conflicts');
+  host.replaceChildren();
+  host.hidden=!state?.conflicts.length;
+  for(const conflict of state?.conflicts ?? []) {
+    const item=mk('div',null,'conflict');
+    const actions=mk('div',null,'actions');
+    const keep=mk('button','保留本机修改','secondary');
+    const discard=mk('button','采用电脑版本','secondary');
+    const decide=async choice=>{
+      try {adopt(await resolveConflict(conflict,choice));await refresh();}
+      catch(error){toast(error.message);}
+    };
+    keep.onclick=()=>decide(true);discard.onclick=()=>decide(false);
+    actions.append(keep,discard);
+    item.append(mk('p',(conflict.title || '未命名交易')+' 在两端有冲突'),actions);
+    host.append(item);
+  }
+}
+async function refresh() {
+  if(!storeOK || !state?.lan || pendingUpdate)return;
+  pendingUpdate=true;
+  try {
+    const next=await sync();
+    if(!next)return;
+    adopt(next);
+    text('syncText',next.conflicts.length?'有 '+next.conflicts.length+' 笔修改需要确认':next.pending?'待同步 '+next.pending+' 项':'已同步');
+    if(next.pending && !next.conflicts.length)setTimeout(refresh,0);
+  } catch {
+    text('syncText','离线 · '+(state?.pending?state.pending+' 项待同步':'可继续记账'));
+  } finally {pendingUpdate=false;}
+}
+$('syncNow').onclick=refresh;
+setupEditor(estimate,()=>{updateQuote();saveDraft();});
+setupEditor(form,showEntryPreview);
+attachCalendar($('datePicker'),one(form,'date'),$('pickDate'),openDialog);
+document.addEventListener('focusin',event=>{
+  const input=event.target;
+  if(input instanceof HTMLInputElement && input.inputMode==='decimal' && input.value) {
+    requestAnimationFrame(()=>{if(document.activeElement===input)input.select();});
+  }
+});
+document.addEventListener('click',event=>{
+  const input=event.target;
+  if(input instanceof HTMLInputElement && input.inputMode==='decimal' && input.value && window.matchMedia('(pointer: coarse)').matches)input.select();
+});
+paint();
+applyTheme();
+setArt(readPreference('salebook.art'),false);
+showPage(currentRoute());
+async function start() {
+  try {
+    await openStorage();
+    storeOK=true;
+    adopt(await localBook());
+    subscribe(async()=>{try{adopt(await localBook());}catch{}});
+    if(lanHost && !state.initialized){
+      void api('book').then(remote=>seedDesktop(remote.book,remote.revision)).then(adopt).catch(()=>{});
+    }
+    void refresh();
+    if(inNative)await nativeCall('bootReady',{sequence:current.sequence});
+  } catch {if(inNative)void nativeCall('bootFailed').catch(()=>{});message('startup','此浏览器无法使用本机存储，计算可用，交易暂不可保存。');}
+  void startUpdates();
+}
+$('checkUpdates').onclick=()=>void checkUpdates(true);
+document.querySelectorAll('[data-apply-update]').forEach(button=>button.onclick=async()=>{
+  try{saveDraft();await flushPreferences();await installUpdate();}
+  catch(error){toast(error.message);}
+});
+window.addEventListener('online',refresh);
+window.addEventListener('pageshow',refresh);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+setInterval(()=>{if(!document.hidden)void refresh();},6500);
+void start();

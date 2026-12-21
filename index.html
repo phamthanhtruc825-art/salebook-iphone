@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="车模助手">
+  <link rel="apple-touch-icon" href="./icon-180.png">
+  <link rel="icon" href="./mark.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+  <title>车模助手</title>
+</head>
+<body>
+  <header class="appHeader"><div class="wrap top">
+    <div class="brand" id="wordmark"><img src="./mark.svg" alt=""><span>车模助手</span></div>
+    <button class="textButton" id="goHome" hidden><span aria-hidden="true">‹</span> 主页</button>
+    <h1 id="routeTitle" hidden></h1>
+    <div class="topActions" id="homeActions">
+      <button class="iconButton" id="themes" aria-label="更换主题"><i data-icon="palette"></i></button>
+      <button class="iconButton" id="preferences" aria-label="设置与备份"><i data-icon="settings"></i></button>
+    </div>
+    <div id="routeActions" class="topActions" hidden>
+      <button id="clear" class="textButton">清空</button><button class="textButton" id="newSale"><i data-icon="plus"></i>记一笔</button>
+    </div>
+  </div></header>
+  <main class="wrap">
+    <noscript>请开启 JavaScript 使用车模助手。</noscript>
+    <p class="notice" id="startup" role="status" hidden></p>
+    <section id="home" aria-label="主页">
+      <div id="updateBanner" class="updateBanner" hidden><div><strong id="updateTitle">发现新版本</strong><small id="updateSummary"></small></div><button class="primary" data-apply-update>立即更新</button></div>
+      <div class="showroom" id="showroom">
+        <div class="showLabel"><h2>车模展柜</h2></div>
+        <button id="showcasePicker" class="textButton">更换展车</button>
+        <div id="showcaseStage"><img id="showcaseImage" src="./m4.webp" alt="" width="720" height="360"></div>
+        <div class="showCaption"><div><span id="showcaseBrand">宝马</span><strong id="showcaseName">BMW M4</strong></div><div class="showControls"><button class="iconButton" id="artPrev" aria-label="上一辆">‹</button><button class="iconButton" id="artNext" aria-label="下一辆">›</button></div></div>
+      </div>
+      <dl class="homeMetrics">
+        <div><div class="line"><dt>本月总净利</dt><button class="iconButton" id="hideFinance" aria-label="隐藏金额"><i data-icon="eye"></i></button></div><dd id="monthProfit">¥0.00</dd></div>
+        <div><dt>待交付定制</dt><dd id="homeWaiting">0 台</dd></div>
+      </dl>
+      <div class="homeSections">
+        <section class="homeGroup"><h3>直售车专区</h3><div class="homeGrid">
+          <button class="homeTile" data-route="direct-price"><i data-icon="tag"></i><b>按档位定卖价</b><span>由成本反推建议价</span></button>
+          <button class="homeTile" data-route="direct-profit"><i data-icon="chart"></i><b>输卖价查利润</b><span>计算砍价后的净利</span></button>
+        </div></section>
+        <section class="homeGroup"><h3>定制车专区</h3><div class="homeGrid">
+          <button class="homeTile" data-route="custom-price"><i data-icon="wrench"></i><b>报价与定卖价</b><span>按规格生成报价单</span></button>
+          <button class="homeTile" data-route="custom-profit"><i data-icon="chart"></i><b>输卖价查利润</b><span>核算整单实际盈亏</span></button>
+        </div></section>
+        <section class="homeGroup"><h3>独立账本专区</h3><div class="homeGrid">
+          <button class="homeTile" data-route="direct-ledger"><i data-icon="book"></i><b>直售车记账本</b><span>收支与交易</span></button>
+          <button class="homeTile" data-route="custom-ledger"><i data-icon="book"></i><b>定制车记账本</b><span>排单与交付</span></button>
+        </div></section>
+      </div>
+      <p class="caption homeStatus" id="linkHealth" role="status"></p>
+    </section>
+    <section id="pricing" hidden>
+      <article class="hero" id="hero">
+        <div class="heroCopy">
+          <h1 id="quoteTitle">直售车</h1>
+          <p class="eyebrow" id="priceLabel">建议售价</p>
+          <strong class="heroPrice" id="quote">—</strong>
+          <button class="textButton" id="explain" disabled><i data-icon="info"></i>费用明细</button>
+        </div>
+        <button class="heroCar" id="chooseArt" aria-label="选择车模配图"><img id="heroCar" src="./m4.webp" alt="" width="600" height="300"><span id="artLabel">BMW M4</span></button>
+        <dl class="heroStats">
+          <div><dt id="earnLabel">净利润</dt><dd id="earn">—</dd></div>
+          <div><dt>利润率</dt><dd id="profitRate">—</dd></div>
+          <div><dt>保本价</dt><dd id="floor">—</dd></div>
+          <div id="feeMetric" hidden><dt>平台扣费</dt><dd id="heroFee">—</dd></div>
+        </dl>
+      </article>
+      <div class="workspace">
+        <div class="stack" id="estimate">
+          <section id="quickInputs" class="card stack" hidden><h2>成交核算</h2></section>
+          <section class="card">
+            <div class="line"><h2>车型与平台</h2></div>
+            <div class="platforms" aria-label="销售平台"></div>
+            <div class="vehicleMemory">
+  <div class="vehicleFields">
+    <label class="field"><span>品牌</span><input name="brand" autocomplete="off" placeholder="如 NOREV" maxlength="60"></label>
+    <label class="field"><span>颜色</span><input name="color" autocomplete="off" placeholder="如 白色" maxlength="60"></label>
+    <label class="field modelField"><span>车型</span><input name="title" autocomplete="off" placeholder="如 宝马 3 系" maxlength="60"></label>
+  </div>
+</div>
+            <div class="scales" aria-label="车模比例"></div>
+          </section>
+          <section class="card stack">
+            <h2 id="baseCostTitle">进货成本</h2>
+            <div id="costSlot"><label class="field" id="primaryCost"><span class="costName">进货成本</span><span class="amountInput">¥ <input name="cost" inputmode="decimal" placeholder="0.00"></span></label></div>
+            <div class="modifications" hidden></div>
+          </section>
+          <section class="card stack">
+            <div class="line"><h2>附加费用</h2><button id="editRates" class="textButton">默认费率</button></div>
+            <div class="fees"></div>
+          </section>
+        </div>
+        <div class="stack" id="pricingAside">
+          <section class="card stack" id="checkPrice">
+            <h2 id="checkHeading">买家砍价</h2>
+            <label class="field" id="manualField"><span id="inputPriceLabel">输入售价查利润</span><span class="amountInput">¥ <input id="manual" inputmode="decimal" placeholder="0.00"></span></label>
+            <div class="adjustments" id="bargaining">
+              <button data-adjust="round">抹零凑整</button><button data-adjust="five">减 5 元</button><button data-adjust="ten">减 10 元</button><button data-adjust="floor">保本价</button>
+            </div>
+            <div class="line itemSummary" id="itemSummary" hidden><div><small>分项汇总报价</small><strong id="itemTotal">—</strong></div><button class="secondary" id="useItems">按分项报价</button></div>
+            <div id="liveResult" class="liveResult" role="status"></div>
+            <dl class="detailList" id="profitBreakdown" hidden></dl>
+            <p id="costError" class="notice" role="status" hidden></p>
+          </section>
+          <section class="card stack" id="plans">
+            <div class="line"><h2>利润档位</h2><button class="textButton" id="adjust">设置档位</button></div>
+            <div class="choiceHead"><span>档位</span><span>建议售价</span><span>净利润</span></div>
+            <div class="choices" aria-label="售价档位"></div>
+          </section>
+          <section class="card stack" id="saleActions">
+            <button id="useQuote" class="primary"><i data-icon="pen"></i><span>带入记账</span></button>
+            <button id="makeQuote" class="secondary" hidden><i data-icon="book"></i>生成客户报价单</button>
+            <button id="crossQuote" class="textButton">带当前资料去查利润</button>
+          </section>
+        </div>
+      </div>
+    </section>
+    <section id="history" hidden>
+
+      <div class="card ledgerSummary">
+        <div class="line"><h2 id="sumLabel">本月净利润</h2><div class="seg" id="period"><button data-period="day">今天</button><button data-period="month">本月</button><button data-period="all">全部</button></div></div>
+        <strong class="heroPrice" id="totalProfit">¥0.00</strong>
+        <dl class="heroStats">
+          <div><dt>成交金额</dt><dd id="sales"></dd></div><div><dt>总支出</dt><dd id="spent"></dd></div><div><dt>成交笔数</dt><dd id="count"></dd></div><div id="waitingMetric" hidden><dt>待交付</dt><dd id="waitingCount"></dd></div>
+        </dl>
+        <div class="line syncLine"><span id="syncText" role="status">读取本机账本…</span><button class="textButton" id="syncNow">同步</button></div>
+        <div id="conflicts" class="stack" hidden></div>
+      </div>
+      <section class="card stack">
+        <div class="line"><h2 id="ledgerTitle">直售车成交明细</h2><button class="textButton" id="csv"><i data-icon="download"></i>导出表格</button></div>
+        <div class="field search"><i data-icon="search"></i><input id="search" type="text" inputmode="search" placeholder="搜索车型、品牌、颜色" aria-label="搜索记账表"><button id="clearSearch" class="iconButton" aria-label="清除搜索" hidden><i data-icon="x"></i></button></div>
+        <div class="seg" id="states" aria-label="排单状态" hidden><button data-state="all">全部状态</button><button data-state="making">制作中</button><button data-state="delivered">已交付</button></div>
+        <div class="platforms" id="filter" aria-label="按平台筛选"></div>
+        <div id="list">
+          <div class="ledgerRows" id="normalTable" aria-label="直售车记账表"></div>
+          <div class="ledgerRows" id="customTable" aria-label="定制车记账表" hidden></div>
+        </div>
+        <p id="empty" class="empty">暂无符合条件的交易</p>
+      </section>
+    </section>
+  </main>
+  <div id="floating" hidden>
+    <button id="jumpQuote" aria-label="查看当前报价与利润"><span id="floatPrice"></span><span id="floatGain"></span></button>
+    <button class="primary" id="floatBook">记账</button>
+  </div>
+  <template id="feeTemplate">
+    <label class="toggle"><span>卖家包邮</span><input type="checkbox" name="freeShipping" role="switch"></label>
+    <label class="field shippingField" hidden><span>卖家运费</span><span class="amountInput">¥ <input name="shipping" inputmode="decimal" placeholder="0.00"></span></label>
+    <label class="field"><span>包装及其他</span><span class="amountInput">¥ <input name="extra" inputmode="decimal" placeholder="0.00"></span></label>
+    <label class="field"><span>平台服务费</span><span class="amountInput"><input name="rate" inputmode="decimal" placeholder="0">%</span></label>
+    <div class="feePresets" aria-label="平台快捷费率"></div>
+    <p class="caption feeNote">快捷费率用于试算，实际扣费以订单结算单为准。</p>
+  </template>
+  <dialog id="editor" aria-labelledby="editTitle">
+    <div class="dialogHead"><h2 id="editTitle">记一笔</h2><button type="button" class="iconButton close" aria-label="关闭"><i data-icon="x"></i></button></div>
+    <div class="dialogBody"><form id="editForm" class="stack">
+      <label class="field"><span>交易类型</span><select name="kind"><option value="normal">直售车</option><option value="custom">定制车</option></select></label>
+      <div class="platforms" aria-label="销售平台"></div>
+      <div class="vehicleMemory">
+  <div class="vehicleFields">
+    <label class="field"><span>品牌</span><input name="brand" autocomplete="off" placeholder="如 NOREV" maxlength="60"></label>
+    <label class="field"><span>颜色</span><input name="color" autocomplete="off" placeholder="如 白色" maxlength="60"></label>
+    <label class="field modelField"><span>车型</span><input name="title" autocomplete="off" placeholder="如 宝马 3 系" maxlength="60"></label>
+  </div>
+</div>
+      <div class="scales" aria-label="车模比例"></div>
+      <label class="field"><span class="costName">进货成本</span><span class="amountInput">¥ <input name="cost" inputmode="decimal" placeholder="0.00"></span></label>
+      <div class="modifications" hidden></div>
+      <div class="fees"></div>
+      <label class="field"><span>成交价</span><span class="amountInput">¥ <input name="price" inputmode="decimal" placeholder="0.00"></span></label>
+      <div class="field dateField"><label><span>成交日期</span><input name="date" type="text" placeholder="YYYY-MM-DD" maxlength="10" required></label><button type="button" id="pickDate" class="textButton">选日期</button></div>
+      <div id="customInfo" class="stack" hidden>
+        <label class="field"><span>排单状态</span><select name="status"><option value="making">制作中</option><option value="delivered">已交付</option></select></label>
+        <label class="field"><span>客户昵称</span><input name="customer" maxlength="60" placeholder="选填"></label>
+        <label class="field"><span>定金或客户备注</span><textarea name="note" rows="2" maxlength="200" placeholder="选填"></textarea></label>
+        <p class="caption">净利润按整单成交价计算，定金备注仅用于排单。</p>
+      </div>
+      <p id="balance" class="liveResult" role="status"></p>
+      <button type="button" class="danger" id="remove" hidden>删除记录</button>
+    </form></div>
+    <div class="dialogFoot"><p id="entryError" class="notice" role="alert" hidden></p><button type="submit" form="editForm" class="primary" id="saveEntry">保存交易</button></div>
+  </dialog>
+
+  <dialog id="options" aria-labelledby="optionsTitle">
+    <div class="dialogHead"><h2 id="optionsTitle">设置与备份</h2><button type="button" class="iconButton close" aria-label="关闭"><i data-icon="x"></i></button></div>
+    <div class="dialogBody stack" id="optionsBody">
+      <form class="stack" id="adjustForm">
+        <div class="seg" id="settingsSections" aria-label="设置分类">
+          <button type="button" data-settings="tiers">利润档位</button><button type="button" data-settings="prices">定制预设</button>
+          <button type="button" data-settings="rates">默认费率</button><button type="button" data-settings="backup">备份迁移</button>
+          <button type="button" data-settings="general">应用与更新</button>
+        </div>
+        <section class="stack" data-panel="tiers">
+          <div class="seg" id="tierKind" aria-label="档位类型"><button type="button" data-tier-kind="normal">直售车</button><button type="button" data-tier-kind="custom">定制车</button></div>
+          <div class="generator">
+            <h3>批量生成档位</h3>
+            <label class="field"><span>档位数</span><select id="tierCount"></select></label>
+            <div id="generatorAmounts" class="settingsGrid"></div>
+            <button type="button" id="generateTiers" class="secondary">生成档位</button>
+          </div>
+          <div class="settingsGrid" id="targetFields"></div>
+        </section>
+        <section class="stack" data-panel="prices" hidden>
+          <h3>各规格内部成本与对客报价</h3>
+          <div id="customFields" class="stack"></div>
+        </section>
+        <section class="stack" data-panel="rates" hidden>
+          <h3>各平台默认费率</h3><div class="settingsGrid" id="rateFields"></div>
+          <p class="caption">已使用过的平台优先带出上次选择，设置新默认费率时会更新对应平台。</p>
+        </section>
+      </form>
+      <section class="stack" data-panel="backup" hidden>
+        <h3>账本备份与迁移</h3>
+        <div class="actions"><button id="backup" class="secondary">导出 JSON</button><button id="restore" class="secondary">合并备份</button></div>
+        <input type="file" id="file" accept=".json,application/json" hidden>
+        <p class="caption">整包备份包含本机账本、词库、费率偏好、定价草稿、主题和图库照片。</p>
+        <p id="backupStatus" role="status" hidden></p>
+      </section>
+      <section class="stack" data-panel="general" hidden>
+        <div class="line"><h3>当前版本</h3><strong id="currentVersion"></strong></div>
+        <p class="caption" id="updateStatus" role="status"></p>
+        <div class="actions"><button id="checkUpdates" class="secondary">手动检查更新</button><button data-apply-update class="primary" hidden>立即更新</button></div>
+        <button class="secondary" id="themesSettings">主题换肤</button>
+        <details id="lanTools" class="presetGroup">
+          <summary>电脑辅助同步</summary>
+          <p class="caption" id="lanInfo"></p>
+          <label class="toggle" id="lanSwitch" hidden>用当前电脑地址同步<input type="checkbox" id="lanEnabled" role="switch"></label>
+          <div class="actions"><button class="secondary" id="importDesktop" hidden>导入电脑账本</button><button class="secondary" id="lan" hidden>手机连接二维码</button></div>
+        </details>
+      </section>
+    </div>
+    <div id="optionsFoot" class="dialogFoot"><p id="optionError" class="notice" role="alert" hidden></p><button type="submit" form="adjustForm" class="primary">保存设置</button></div>
+  </dialog>
+  <dialog id="details" aria-labelledby="detailsTitle">
+    <div class="dialogHead"><h2 id="detailsTitle">费用明细</h2><button type="button" class="iconButton close" aria-label="关闭"><i data-icon="x"></i></button></div>
+    <div class="dialogBody"><dl id="breakdown" class="detailList"></dl></div>
+  </dialog>
+  <dialog id="customerQuote" aria-labelledby="customerQuoteTitle">
+    <div class="dialogHead"><h2 id="customerQuoteTitle">客户报价单</h2><button type="button" class="iconButton close" aria-label="关闭"><i data-icon="x"></i></button></div>
+    <div class="dialogBody stack">
+      <label class="toggle"><span>展示分项对客报价</span><input type="checkbox" id="quoteShowPrices" role="switch"></label>
+      <article id="quotePreview" class="quotePreview"></article>
+      <p id="quoteMessage" role="status" class="caption" hidden></p>
+      <textarea id="quoteFallback" aria-label="报价文案" readonly hidden></textarea>
+      <img id="quoteImageFallback" alt="可长按保存的报价单" hidden>
+    </div>
+    <div class="dialogFoot actions"><button class="secondary" id="copyQuote">复制文案</button><button class="primary" id="saveQuote">保存报价图片</button></div>
+  </dialog>
+  <dialog id="gallery" aria-labelledby="galleryTitle">
+    <div class="dialogHead"><h2 id="galleryTitle">车模配图库</h2><button type="button" class="iconButton close" aria-label="关闭"><i data-icon="x"></i></button></div>
+    <div class="dialogBody stack">
+      <label class="photoPicker secondary">从相册选照片<input id="photoFile" type="file" accept="image/*"></label>
+      <p id="photoStatus" class="caption" role="status" hidden></p>
+      <div id="artChoices" class="galleryGroups"></div>
+    </div>
+  </dialog>
+  <dialog id="themePicker" aria-labelledby="themeTitle">
+    <div class="dialogHead"><h2 id="themeTitle">主题换肤</h2><button type="button" class="iconButton close" aria-label="关闭"><i data-icon="x"></i></button></div>
+    <div class="dialogBody"><div id="themeChoices" class="themeGrid"></div></div>
+  </dialog>
+  <dialog id="phone" aria-labelledby="phoneTitle">
+    <div class="dialogHead"><h2 id="phoneTitle">iPhone 连接</h2><button type="button" class="iconButton close" aria-label="关闭"><i data-icon="x"></i></button></div>
+    <div class="dialogBody stack">
+      <p id="phoneStatus" class="caption" role="status"></p>
+      <div id="shared" hidden><img id="phoneQR" alt="用 iPhone 相机扫描"><p id="phoneLink"></p></div>
+      <button id="share" class="secondary">开启 30 分钟在线试用</button>
+    </div>
+  </dialog>
+  <dialog id="datePicker" aria-labelledby="calTitle">
+    <div class="dialogHead"><h2 id="calTitle">选择成交日期</h2><button type="button" class="iconButton close" aria-label="关闭"><i data-icon="x"></i></button></div>
+    <div class="dialogBody stack">
+      <div class="line">
+        <button class="iconButton" id="calPrev" aria-label="上个月">‹</button><strong id="calMonth"></strong><button class="iconButton" id="calNext" aria-label="下个月">›</button>
+      </div>
+      <div class="calendarWeek" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+      <div id="calDays" class="calendarDays"></div>
+      <button id="calToday" class="secondary">今天</button>
+    </div>
+  </dialog>
+  <dialog id="question" aria-labelledby="questionTitle">
+    <div class="dialogHead"><h2 id="questionTitle"></h2><button type="button" class="iconButton close" aria-label="关闭"><i data-icon="x"></i></button></div>
+    <div class="dialogBody"><p id="questionText" class="caption"></p></div>
+    <form method="dialog" class="dialogFoot actions"><button value="cancel" autofocus class="secondary">取消</button><button value="ok" class="primary">确认</button></form>
+  </dialog>
+  <div role="status" id="toast" hidden></div>
+  <script type="module" src="./boot.js"></script>
+</body>
+</html>
