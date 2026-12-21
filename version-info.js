@@ -1,1 +1,1 @@
-export const current={"version":"4.0.8","sequence":8,"summary":"全局统一高锐度 G82 BMW M4 黑白徽标与全景侧影，重塑黑曜石三层立体精装布局。"};
+export const current={"version":"4.0.9","sequence":9,"summary":"新增通用外部数据导入引擎：支持 Excel (.xlsx)、CSV/TSV (UTF-8/GBK)、JSON 及直接粘贴表格/记账文本，带智能列识别、预览与防重。"};

@@ -11,6 +11,7 @@ import {RATE_PRESETS,SPEC,QUICK_TARGETS,QUICK_STEPS,createTiers} from './catalog
 import {attachVehicleMemory} from './vehicle-memory.js';
 import {attachCalendar} from './calendar.js';
 import {renderQuote,quoteImage} from './quote-card.js';
+import {IMPORT_FIELDS,parseImportFile,parseImportText,analyzeTable,buildImportPlan,sampleImportCSV} from './importer.js';
 
 const $=id=>document.getElementById(id);
 const one=(root,name)=>root.querySelector('[name="'+name+'"]');
@@ -500,9 +501,16 @@ function renderChooser(area){
   const head=mk('div',null,'line chooserFootHead');
   if(pool.length){
     head.append(mk('h3',area==='ledger'?'最近入账记录':'最近成交参考'));
+    const actions=mk('div',null,'ledgerHeadActions');
+    if(area==='ledger'){
+      const imp=mk('button','导入数据','textButton');
+      imp.onclick=()=>openImporter();
+      actions.append(imp);
+    }
     const jump=mk('button',area==='ledger'?'记一笔':area==='custom'?'打开定制账本':'打开直售账本','textButton');
     jump.onclick=()=>area==='ledger'?openEntry():navigate(area+'-ledger');
-    head.append(jump);
+    actions.append(jump);
+    head.append(actions);
     const list=mk('div',null,'chooserRecentList');
     for(const row of pool){
       const btn=mk('button',null,'chooserRecentItem');
@@ -520,7 +528,11 @@ function renderChooser(area){
     }
     host.replaceChildren(head,list);
   }else{
-    head.append(mk('h3','标准三步工作流'),mk('span','本机离线秒算','caption'));
+    if(area==='ledger'){
+      const imp=mk('button','导入外部数据','textButton');
+      imp.onclick=()=>openImporter();
+      head.append(mk('h3','标准三步工作流'),imp);
+    }else head.append(mk('h3','标准三步工作流'),mk('span','本机离线秒算','caption'));
     const steps=mk('div',null,'workflowStrip');
     const guides=area==='custom'
       ?[['01','录入底车','记忆品牌车型与底车成本'],['02','双轨选配','成本与对客报价独立联动'],['03','报价落账','导出客户报价单或转排单']]
@@ -1248,30 +1260,219 @@ $('backup').onclick=async()=>{
   }catch(error){message('backupStatus',error.message);}
 };
 $('restore').onclick=()=>$('file').click();
+async function mergeBackupObject(raw,statusTarget='backupStatus'){
+  const portable=raw?.format==='salebook-portable';
+  if(portable && raw.version!==1)throw Error('备份版本不受支持');
+  const data=decode(JSON.stringify(portable?raw.book:raw));
+  const description='备份包含 '+data.entries.length+' 笔交易。同编号交易保留本机版本，定价预设将采用备份中的配置。'+(portable?' 也会恢复词库、照片与偏好。':'');
+  if(!await confirmAction('合并账本？',description))return false;
+  const before=book.entries.length;
+  const next=await restoreBackup(data,portable?raw.photos:[],true);
+  if(portable)await importPreferences(raw.prefs);
+  adopt(next);
+  Object.keys(drafts).forEach(key=>delete drafts[key]);
+  Object.keys(rateMemory).forEach(key=>delete rateMemory[key]);
+  Object.assign(rateMemory,readRateMemory());
+  Object.keys(freeMemory).forEach(key=>delete freeMemory[key]);
+  Object.assign(freeMemory,readLocalMap('salebook.parts.recent'));
+  applyTheme();setArt(readPreference('salebook.art'),false);
+  if(page==='normal'||page==='custom'){loadDraft();updateQuote();}
+  if(statusTarget)message(statusTarget,'已合并 '+(book.entries.length-before)+' 笔交易');
+  return true;
+}
 $('file').onchange=async event=>{
   const file=event.target.files[0];
   event.target.value='';
   if(!file)return;
   try {
     if(file.size>25*1024*1024)throw Error('备份超过 25 MB');
-    const raw=JSON.parse(await file.text()),portable=raw?.format==='salebook-portable';
-    if(portable && raw.version!==1)throw Error('备份版本不受支持');
-    const data=decode(JSON.stringify(portable?raw.book:raw));
-    const description='备份包含 '+data.entries.length+' 笔交易。同编号交易保留本机版本，定价预设将采用备份中的配置。'+(portable?' 也会恢复词库、照片与偏好。':'');
-    if(!await confirmAction('合并账本？',description))return;
-    const before=book.entries.length;
-    const next=await restoreBackup(data,portable?raw.photos:[],true);
-    if(portable)await importPreferences(raw.prefs);
-    adopt(next);
-    Object.keys(drafts).forEach(key=>delete drafts[key]);
-    Object.keys(rateMemory).forEach(key=>delete rateMemory[key]);
-    Object.assign(rateMemory,readRateMemory());
-    Object.keys(freeMemory).forEach(key=>delete freeMemory[key]);
-    Object.assign(freeMemory,readLocalMap('salebook.parts.recent'));
-    applyTheme();setArt(readPreference('salebook.art'),false);
-    if(page==='normal'||page==='custom'){loadDraft();updateQuote();}
-    message('backupStatus','已合并 '+(book.entries.length-before)+' 笔交易');
+    await mergeBackupObject(JSON.parse(await file.text()),'backupStatus');
   } catch(error){message('backupStatus',error.message);}
+};
+
+let importSession=null;
+function setImportTab(tab){
+  document.querySelectorAll('[data-import-tab]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.importTab===tab)));
+  $('importFilePane').hidden=tab!=='file';
+  $('importPastePane').hidden=tab!=='paste';
+  message('importNotice');
+}
+document.querySelectorAll('[data-import-tab]').forEach(btn=>btn.onclick=()=>setImportTab(btn.dataset.importTab));
+
+function resetImporter(defaultKind='auto'){
+  importSession={grid:null,sourceName:'',hasHeader:true,mapping:{},partColumns:{},targetKind:defaultKind,plan:null};
+  $('importConfigBox').hidden=true;
+  $('importPreviewSection').hidden=true;
+  $('confirmImport').disabled=true;
+  text('confirmImport','确认导入');
+  $('importSkipDup').checked=true;
+  $('importMapperDetails').open=false;
+  document.querySelectorAll('[data-import-kind]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.importKind===defaultKind)));
+  message('importNotice');
+}
+function openImporter(defaultKind='auto'){
+  if($('options').open)$('options').close();
+  resetImporter(defaultKind);
+  setImportTab('file');
+  openDialog($('importer'));
+}
+$('openImport').onclick=()=>openImporter('auto');
+$('openImportFromSettings').onclick=()=>openImporter('auto');
+$('downloadTemplate').onclick=()=>{
+  const target=page==='ledger'?ledgerKind:'normal';
+  shareFile((target==='custom'?'定制车':'直售车')+'导入模板.csv',sampleImportCSV(target),'text/csv;charset=utf-8').catch(error=>message('importNotice',error.message));
+};
+$('fillSampleText').onclick=()=>{
+  $('importText').value=[
+    '日期\t品牌\t车型\t颜色\t比例\t平台\t进货成本\t卖家运费\t服务费率\t成交价',
+    dayOf()+'\tNOREV\t宝马 M4 G82\t冰川白\t1:18\t闲鱼\t320\t12\t0.6%\t468',
+    dayOf()+'\tAUTOart\t保时捷 911 GT3 RS\t银灰\t1:18\t淘宝\t880\t0\t1%\t1180'
+  ].join('\n');
+  loadImportSource(parseImportText($('importText').value),'粘贴文本');
+};
+$('parseTextBtn').onclick=()=>{
+  try{loadImportSource(parseImportText($('importText').value),'粘贴文本');}
+  catch(error){message('importNotice',error.message);}
+};
+$('importFileInput').onchange=async event=>{
+  const file=event.target.files[0];
+  event.target.value='';
+  if(!file)return;
+  try{
+    const source=await parseImportFile(file);
+    if(source.type==='backup'){
+      $('importer').close();
+      if(await mergeBackupObject(source.raw,null))toast('备份账本已合并');
+      return;
+    }
+    loadImportSource(source,file.name);
+  }catch(error){message('importNotice',error.message);}
+};
+function renderImportMapper(){
+  if(!importSession?.grid)return;
+  const {grid,hasHeader,mapping}=importSession;
+  const cols=grid[0]?.length ?? 0;
+  const sampleRow=grid[hasHeader?1:0] ?? [];
+  let matched=0;
+  $('importMapperGrid').replaceChildren(...IMPORT_FIELDS.map(([field,label])=>{
+    const wrap=mk('label',null,'field');
+    const title=mk('span',label);
+    const select=mk('select',null,'specSelect');
+    select.add(new Option('— 未映射 —','-1'));
+    for(let c=0;c<cols;c++){
+      const headName=hasHeader && grid[0][c]?grid[0][c]:'第 '+(c+1)+' 列';
+      const sample=sampleRow[c]?('（'+sampleRow[c].slice(0,14)+'）'):'';
+      select.add(new Option(headName+sample,String(c)));
+    }
+    const val=mapping[field]!=null && mapping[field]<cols?mapping[field]:-1;
+    if(val>=0)matched++;
+    select.value=String(val);
+    select.onchange=()=>{
+      if(select.value==='-1')delete importSession.mapping[field];
+      else importSession.mapping[field]=Number(select.value);
+      refreshImportPreview();
+    };
+    wrap.append(title,select);
+    return wrap;
+  }));
+  text('importMapperSummary','字段列映射（已匹配 '+matched+' 项，点击可微调）');
+}
+function loadImportSource(source,label){
+  message('importNotice');
+  const analyzed=analyzeTable(source.grid);
+  importSession.grid=source.grid;
+  importSession.sourceName=label;
+  importSession.hasHeader=analyzed.hasHeader;
+  importSession.mapping=analyzed.mapping;
+  importSession.partColumns=analyzed.partColumns;
+  $('importHasHeader').checked=analyzed.hasHeader;
+  $('importConfigBox').hidden=false;
+  renderImportMapper();
+  refreshImportPreview();
+}
+function refreshImportPreview(){
+  if(!importSession?.grid)return;
+  const plan=buildImportPlan({
+    grid:importSession.grid,
+    hasHeader:importSession.hasHeader,
+    mapping:importSession.mapping,
+    partColumns:importSession.partColumns,
+    targetKind:importSession.targetKind,
+    skipDuplicates:$('importSkipDup').checked,
+    existingEntries:book.entries,
+    makeId:uid
+  });
+  importSession.plan=plan;
+  text('importSourceLabel',(importSession.sourceName || '外部数据').slice(0,32));
+  text('importSplitBadge','直售 '+plan.summary.normalCount+' · 定制 '+plan.summary.customCount);
+  text('importReadyCount',plan.entries.length+' 笔');
+  text('importReadyProfit',gain(plan.summary.profit));
+  $('importReadyProfit').classList.toggle('loss',plan.summary.profit<0);
+  const notes=['共读取 '+plan.totalRows+' 行'];
+  if(plan.duplicates)notes.push(($('importSkipDup').checked?'已跳过 ':'含 ')+plan.duplicates+' 笔重复');
+  if(plan.skippedSummary)notes.push('已过滤 '+plan.skippedSummary+' 行汇总');
+  if(plan.skippedInvalid)notes.push(plan.skippedInvalid+' 行缺金额未导入（可展开字段列映射调整）');
+  text('importMetaNote',notes.join(' · '));
+  if(!plan.entries.length && plan.skippedInvalid){
+    $('importMapperDetails').open=true;
+  }
+  const preview=plan.entries.slice(0,5);
+  $('importPreviewSection').hidden=!preview.length;
+  text('importPreviewHeading','解析预览（'+(plan.entries.length>5?'前 5 / 共 '+plan.entries.length+' 笔':'共 '+plan.entries.length+' 笔')+'）');
+  $('importPreviewList').replaceChildren(...preview.map(row=>{
+    const item=mk('article',null,'ledgerRow');
+    const box=mk('div',null,'ledgerOpen');
+    const thumb=mk('span',null,'vehicleThumb');
+    thumb.append(m4Svg('m4-badge'));
+    const calc=settle(row,row.price);
+    const info=mk('div',null,'rowIdentity');
+    const title=[row.brand,row.title].filter(Boolean).join(' · ') || '未命名车模';
+    info.append(mk('strong',title),mk('small',[row.color,row.scale,row.platform,'成本 '+amount(row.cost)].filter(Boolean).join(' · ')));
+    const tags=mk('div',null,'rowTags');
+    tags.append(mk('span',row.kind==='custom'?'定制车':'直售车'),mk('span',row.date));
+    if(row.kind==='custom')tags.append(mk('span',STATUS[row.status] ?? '已交付'));
+    info.append(tags);
+    const fig=mk('div',null,'rowFigures');
+    fig.append(mk('strong',gain(calc.profit),calc.profit<0?'loss':null),mk('small','成交 '+amount(row.price)));
+    box.append(thumb,info,fig);
+    item.append(box);
+    return item;
+  }));
+  $('confirmImport').disabled=!storeOK || !plan.entries.length;
+  text('confirmImport',plan.entries.length?'确认导入 '+plan.entries.length+' 笔记录':'暂无可导入记录');
+}
+$('importHasHeader').onchange=()=>{
+  if(!importSession?.grid)return;
+  importSession.hasHeader=$('importHasHeader').checked;
+  renderImportMapper();
+  refreshImportPreview();
+};
+$('importSkipDup').onchange=refreshImportPreview;
+document.querySelectorAll('[data-import-kind]').forEach(btn=>btn.onclick=()=>{
+  importSession.targetKind=btn.dataset.importKind;
+  document.querySelectorAll('[data-import-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+  refreshImportPreview();
+});
+$('confirmImport').onclick=async()=>{
+  const entries=importSession?.plan?.entries;
+  if(!entries?.length || $('confirmImport').disabled)return;
+  $('confirmImport').disabled=true;
+  try{
+    await saveLocal(entries.map(row=>({type:'entry',key:row.id,before:null,after:row})));
+    $('importer').close();
+    const dest=importSession.plan.summary.customCount && !importSession.plan.summary.normalCount?'custom-ledger'
+      :importSession.plan.summary.normalCount && !importSession.plan.summary.customCount?'direct-ledger'
+      :(page==='ledger'?pathsFor(ledgerKind)+'-ledger':'direct-ledger');
+    navigate(dest);
+    orderStatus='all';platform='全部';$('search').value='';
+    const thisMonth=dayOf().slice(0,7);
+    if(entries.some(r=>r.date.slice(0,7)!==thisMonth))period='all';
+    renderBook();
+    toast('已导入 '+entries.length+' 笔记录');
+  }catch(error){
+    message('importNotice',error.message);
+    $('confirmImport').disabled=false;
+  }
 };
 $('lanSwitch').hidden=!lanHost;
 $('importDesktop').hidden=!lanHost;

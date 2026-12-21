@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="车模助手">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=8">
-  <link rel="icon" type="image/svg+xml" href="./mark.svg?v=8">
-  <link rel="manifest" href="./manifest.webmanifest?v=8">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=9">
+  <link rel="icon" type="image/svg+xml" href="./mark.svg?v=9">
+  <link rel="manifest" href="./manifest.webmanifest?v=9">
   <link rel="stylesheet" href="./style.css">
   <title>车模助手</title>
 </head>
@@ -205,7 +205,7 @@
         <div id="conflicts" class="stack" hidden></div>
       </div>
       <section class="card stack">
-        <div class="line"><h2 id="ledgerTitle">直售车成交明细</h2><button class="textButton" id="csv"><i data-icon="download"></i>导出表格</button></div>
+        <div class="line"><h2 id="ledgerTitle">直售车成交明细</h2><div class="ledgerHeadActions"><button class="textButton" id="openImport"><i data-icon="upload"></i>导入</button><button class="textButton" id="csv"><i data-icon="download"></i>导出表格</button></div></div>
         <div class="field search"><i data-icon="search"></i><input id="search" type="text" inputmode="search" placeholder="搜索车型、品牌、颜色" aria-label="搜索记账表"><button id="clearSearch" class="iconButton" aria-label="清除搜索" hidden><i data-icon="x"></i></button></div>
         <div class="seg" id="states" aria-label="排单状态" hidden><button data-state="all">全部状态</button><button data-state="making">制作中</button><button data-state="delivered">已交付</button></div>
         <div class="platforms" id="filter" aria-label="按平台筛选"></div>
@@ -288,10 +288,11 @@
         </section>
       </form>
       <section class="stack" data-panel="backup" hidden>
-        <h3>账本备份与迁移</h3>
+        <h3>外部数据导入与整包迁移</h3>
+        <button type="button" id="openImportFromSettings" class="primary"><i data-icon="upload"></i>导入外部表格 / 粘贴数据</button>
         <div class="actions"><button id="backup" class="secondary">导出 JSON</button><button id="restore" class="secondary">合并备份</button></div>
         <input type="file" id="file" accept=".json,application/json" hidden>
-        <p class="caption">整包备份包含本机账本、词库、费率偏好、定价草稿、主题和图库照片。</p>
+        <p class="caption">支持导入 Excel (.xlsx)、CSV/TSV 账单、其他记账 JSON 或直接粘贴表格文本；整包备份则包含账本、词库、预设、主题与照片。</p>
         <p id="backupStatus" role="status" hidden></p>
       </section>
       <section class="stack" data-panel="general" hidden>
@@ -357,6 +358,70 @@
       <div class="calendarWeek" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
       <div id="calDays" class="calendarDays"></div>
       <button id="calToday" class="secondary">今天</button>
+    </div>
+  </dialog>
+  <dialog id="importer" aria-labelledby="importerTitle">
+    <div class="dialogHead"><h2 id="importerTitle">导入外部数据</h2><button type="button" class="iconButton close" aria-label="关闭"><i data-icon="x"></i></button></div>
+    <div class="dialogBody stack" id="importerBody">
+      <div class="seg" id="importTabs" aria-label="导入方式">
+        <button type="button" data-import-tab="file" aria-pressed="true">选择文件导入</button>
+        <button type="button" data-import-tab="paste" aria-pressed="false">粘贴表格 / 文本</button>
+      </div>
+      <section class="stack" id="importFilePane">
+        <label class="importDropzone">
+          <i data-icon="upload"></i>
+          <strong>点击选择外部数据文件</strong>
+          <small>支持 Excel (.xlsx)、CSV / TSV 表格（自动识别 UTF-8 与 GBK 编码）及 JSON 文件</small>
+          <input id="importFileInput" type="file" accept=".xlsx,.csv,.tsv,.txt,.json,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        </label>
+        <div class="line">
+          <span class="caption">不确定表头格式？可先下载标准模板参考</span>
+          <button type="button" class="textButton" id="downloadTemplate"><i data-icon="download"></i>导入模板</button>
+        </div>
+      </section>
+      <section class="stack" id="importPastePane" hidden>
+        <textarea id="importText" class="importTextarea" rows="5" placeholder="直接粘贴从 Excel / WPS / 备忘录 / 微信复制的多行数据，例如：&#10;2026-12-21	NOREV	宝马 M4	白色	1:18	闲鱼	320	458&#10;保时捷 GT3RS 1:18 淘宝 进价310 卖430"></textarea>
+        <div class="actions">
+          <button type="button" class="secondary" id="fillSampleText">填入示例</button>
+          <button type="button" class="primary" id="parseTextBtn">解析粘贴内容</button>
+        </div>
+      </section>
+      <p id="importNotice" class="notice" role="alert" hidden></p>
+      <section class="stack" id="importConfigBox" hidden>
+        <article class="importSummaryPod obsidianPod">
+          <div class="podMeta">
+            <span class="podEyebrow" id="importSourceLabel">EXTERNAL DATA · M4 STUDIO</span>
+            <span class="podLive" id="importSplitBadge">直售 0 · 定制 0</span>
+          </div>
+          <div class="importPodMetrics">
+            <div><small>可导入记录</small><strong id="importReadyCount">0 笔</strong></div>
+            <div><small>预计总净利</small><strong id="importReadyProfit">¥0.00</strong></div>
+          </div>
+          <p class="importPodNote" id="importMetaNote"></p>
+        </article>
+        <div class="stack importControls">
+          <div class="importTargetGroup"><span class="caption">导入目标账本</span>
+            <div class="seg" id="importTargetKind" aria-label="导入目标账本">
+              <button type="button" data-import-kind="auto" aria-pressed="true">自动分表</button>
+              <button type="button" data-import-kind="normal" aria-pressed="false">归直售车</button>
+              <button type="button" data-import-kind="custom" aria-pressed="false">归定制车</button>
+            </div>
+          </div>
+          <label class="toggle"><span>首行作为表头列名</span><input type="checkbox" id="importHasHeader" checked role="switch"></label>
+          <label class="toggle"><span>自动跳过本机已有重复记录</span><input type="checkbox" id="importSkipDup" checked role="switch"></label>
+          <details class="presetGroup" id="importMapperDetails">
+            <summary id="importMapperSummary">字段列映射（已自动匹配）</summary>
+            <div id="importMapperGrid" class="settingsGrid"></div>
+          </details>
+        </div>
+        <div class="stack" id="importPreviewSection" hidden>
+          <h3 id="importPreviewHeading">解析预览（前 5 笔）</h3>
+          <div id="importPreviewList" class="ledgerRows"></div>
+        </div>
+      </section>
+    </div>
+    <div class="dialogFoot">
+      <button type="button" class="primary" id="confirmImport" disabled>确认导入</button>
     </div>
   </dialog>
   <dialog id="question" aria-labelledby="questionTitle">
