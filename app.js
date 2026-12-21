@@ -387,12 +387,11 @@ function setArt(id,persist=true) {
   const item=allArt().find(asset=>asset.id===id) ?? catalogue[0];
   currentArt=item.id;
   if(persist)storePreference('salebook.art',item.id);
-  for(const name of ['heroCar','showcaseImage']){
-    const image=$(name);
-    if(image.getAttribute('src')!==item.src)image.src=item.src;
-    if(name==='showcaseImage')image.alt=item.label+' 车模';
-  }
-  text('artLabel',item.label);
+  const image=$('showcaseImage');
+  if(image.getAttribute('src')!==item.src)image.src=item.src;
+  image.alt=item.label+' 车模';
+  for(const button of $('artChoices').querySelectorAll('[data-art-id]'))
+    button.setAttribute('aria-pressed',String(button.dataset.artId===currentArt));
   text('showcaseBrand',item.group);
   text('showcaseName',item.label);
 }
@@ -414,7 +413,8 @@ function openGallery(){
       const image=mk('img');image.src=item.src;image.alt='';image.loading='lazy';
       button.setAttribute('aria-pressed',String(item.id===currentArt));
       button.append(image,mk('span',item.label));
-      button.onclick=()=>{setArt(item.id);$('gallery').close();};
+      button.dataset.artId=item.id;
+      button.onclick=()=>{setArt(item.id);openDialog($('gallery'));};
       tile.append(button);
       if(name==='我的照片'){
         const remove=mk('button','移除','micro danger');
@@ -434,7 +434,7 @@ function openGallery(){
   message('photoStatus');
   openDialog($('gallery'));
 }
-$('chooseArt').onclick=$('showcasePicker').onclick=openGallery;
+$('showcasePicker').onclick=openGallery;
 $('artPrev').onclick=()=>cycleArt(-1);
 $('artNext').onclick=()=>cycleArt(1);
 let swipeX=0,swipeY=0;
@@ -448,7 +448,7 @@ $('photoFile').onchange=async event=>{
   if(!file || !storeOK)return;
   try{
     const photo={id:uid(),label:file.name.replace(/\.[^.]+$/,'').slice(0,50)||'车模实拍',src:await resizePhoto(file)};
-    adopt(await addPhoto(photo));setArt(photo.id);$('gallery').close();toast('照片已存到本机');
+    adopt(await addPhoto(photo));setArt(photo.id);openGallery();message('photoStatus','照片已存到本机');
   }catch(error){message('photoStatus',error.message);}
 };
 function renderHome(){
@@ -760,7 +760,7 @@ function modelArt(title) {
     const terms=aliases[id] ?? [id,id.replace('series','')+'系'];
     if(terms.some(term=>clean.includes(term)))return catalogue.find(asset=>asset.id===id);
   }
-  return catalogue[0];
+  return {src:'./mark.svg'};
 }
 const ledgerFilters={};
 $('search').oninput=renderBook;
@@ -816,7 +816,6 @@ function showPage(key) {
     $('manualField').hidden=$('bargaining').hidden=!profitPage;
     $('plans').hidden=profitPage;
     $('makeQuote').hidden=kind!=='custom' || profitPage;
-    $('hero').querySelector('.heroCar').hidden=profitPage;
     $('feeMetric').hidden=!profitPage || kind!=='custom';
     estimate.querySelector('.quoteLane').hidden=profitPage;
     $('useQuote').querySelector('span').textContent=profitPage?'按此成交价记账':kind==='custom'?'按当前报价记账':'按此建议价记账';
@@ -1114,6 +1113,7 @@ $('lan').onclick=()=>{openDialog($('phone'));void sharePhone();};
 $('share').onclick=()=>sharePhone({on:!normalShare});
 
 function adopt(next) {
+  const initialRead=!state;
   const oldRate=book.rates[PLATFORMS.indexOf(estimate.dataset.platform)];
   state=next;
   book=next.book;
@@ -1121,7 +1121,7 @@ function adopt(next) {
   $('lanEnabled').checked=state.lan;
   $('syncNow').hidden=!state.lan;
   if(!state.lan)text('syncText','已保存到本机');
-  if(!currentArt || !allArt().some(item=>item.id===currentArt))setArt(readPreference('salebook.art'),false);
+  if(initialRead || !currentArt || !allArt().some(item=>item.id===currentArt))setArt(readPreference('salebook.art'),false);
   updateQuote();renderBook();renderHome();
   renderConflicts();
 }

@@ -1,4 +1,5 @@
 const paths = {
+  gallery:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 18 5-5 2 2 5-5 5 5"/>',
   palette:'<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-3.7 1.7 1.7 0 0 1 1-3.1h3A3 3 0 0 0 21 11c0-4.4-4-8-9-8Z"/><path d="M7.6 9h.1m4.5-2.2h.1m4.3 2.2h.1M6.8 13.6h.1"/>',
   eye:'<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>',
   chart:'<path d="M4 4v16h16M8 15l4-4 3 2 5-6"/>',
