@@ -1,127 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="车模助手 · BMW M4">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="车模助手 · BMW M4 正侧面">
   <defs>
-    <linearGradient id="bg" x1="0.18" y1="0" x2="0.82" y2="1">
-      <stop offset="0%" stop-color="#242428"/>
-      <stop offset="48%" stop-color="#141417"/>
-      <stop offset="100%" stop-color="#08080A"/>
-    </linearGradient>
-    <linearGradient id="body" x1="0" y1="0" x2="1" y2="0.18">
-      <stop offset="0%" stop-color="#F3F3F6"/>
-      <stop offset="46%" stop-color="#FFFFFF"/>
-      <stop offset="100%" stop-color="#E4E4EA"/>
-    </linearGradient>
-    <linearGradient id="plinth" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
-      <stop offset="18%" stop-color="#FFFFFF" stop-opacity="0.28"/>
-      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.56"/>
-      <stop offset="82%" stop-color="#FFFFFF" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
-    </linearGradient>
-
-    <!-- BMW M4 Forged Twin-Spoke (826M-inspired minimalist Y-spoke) Wheel -->
-    <g id="m4wheel">
-      <circle r="18" fill="#0F0F12"/>
-      <circle r="15.4" fill="none" stroke="#FFFFFF" stroke-width="3.2"/>
-      <g stroke="#FFFFFF" stroke-width="1.45" stroke-linecap="round" opacity="0.9">
-        <!-- 5 Twin V/Y Spokes -->
-        <line x1="-1.1" y1="-4.3" x2="-2.6" y2="-13.4"/>
-        <line x1="1.1" y1="-4.3" x2="2.6" y2="-13.4"/>
-
-        <line x1="4.4" y1="-0.3" x2="13.5" y2="-1.6"/>
-        <line x1="3.7" y1="-2.4" x2="12.0" y2="-6.5"/>
-
-        <line x1="3.5" y1="2.7" x2="10.0" y2="9.2"/>
-        <line x1="1.6" y1="4.1" x2="5.7" y2="12.4"/>
-
-        <line x1="-1.6" y1="4.1" x2="-5.7" y2="12.4"/>
-        <line x1="-3.5" y1="2.7" x2="-10.0" y2="9.2"/>
-
-        <line x1="-3.7" y1="-2.4" x2="-12.0" y2="-6.5"/>
-        <line x1="-4.4" y1="-0.3" x2="-13.5" y2="-1.6"/>
-      </g>
-      <circle r="4.1" fill="#FFFFFF"/>
-      <circle r="1.6" fill="#0F0F12"/>
+    <g id="pair" fill="#fff">
+      <path d="M-25-116L-19-116L-9-47L-5-41H5L9-47L19-116L25-116L14-43L9-35H-9L-14-43Z"/>
+      <path d="M-34-114L-27-116L-26-86L-23-52L-5-17L-11-14L-30-50L-33-85Z M34-114L27-116L26-86L23-52L5-17L11-14L30-50L33-85Z"/>
+      <path d="M25-58L46-43L41-38L22-52Z M-25-58L-46-43L-41-38L-22-52Z"/>
+    </g>
+    <g id="alloy">
+      <circle r="118" fill="#090909" stroke="#fff" stroke-width="7.5"/>
+      <use href="#pair"/>
+      <use href="#pair" transform="rotate(72)"/>
+      <use href="#pair" transform="rotate(144)"/>
+      <use href="#pair" transform="rotate(216)"/>
+      <use href="#pair" transform="rotate(288)"/>
+      <circle r="14" fill="#fff"/>
+      <circle r="7" fill="#090909"/>
     </g>
   </defs>
-
-  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
-
-  <!-- Authentic G82 BMW M4 Coupe Side Silhouette (Shark nose, M fender gill, shark-fin antenna, Hofmeister kink, carbon ducktail) -->
-  <g transform="translate(0, -4)">
-    <path fill="url(#body)" fill-rule="evenodd" d="
-      M 23.5 149.8
-      L 27.8 147.8
-      L 27.4 134.5
-      C 27.2 128.5, 29.2 125.2, 34.8 123.5
-      C 52 118.4, 74 115.6, 95 113.8
-      C 111.5 100.5, 127.5 92.2, 149 92.2
-      C 156 92.2, 162.5 92.8, 168.5 93.8
-      L 172.2 89.6
-      C 173 88.8, 174 89.3, 173.8 90.6
-      L 173.2 94.8
-      C 186.5 97.8, 198.5 104, 210 111.5
-      L 221.5 111.2
-      L 227.5 107.2
-      C 229 106.2, 230.2 107.5, 229 109.8
-      L 226.6 114.2
-      C 228.8 117, 229.6 122.8, 228.8 131.5
-      C 228.2 138.2, 225.2 143.5, 219.5 146.5
-      L 208 149.8
-      A 23.2 23.2 0 0 0 162.2 149.8
-      L 96.8 149.8
-      A 23.2 23.2 0 0 0 51 149.8
-      L 25.2 150.8
-      C 23.6 150.8, 22.8 150.3, 23.5 149.8
-      Z
-
-      M 105.5 113.5
-      C 118 103.5, 131.5 98, 148.5 98
-      L 153.5 98
-      L 149.2 113.5
-      Z
-
-      M 155.8 113.5
-      L 159.8 98.4
-      C 173.5 99.8, 186 105, 197.2 111.8
-      L 193 114.2
-      L 155.8 113.5
-      Z
-
-      M 30.8 129.2
-      L 45.2 126.4
-      L 43.6 130
-      L 30.5 131.6
-      Z
-
-      M 30.5 139.5
-      L 41.5 138.8
-      L 39.5 146.2
-      L 30.5 146.2
-      Z
-
-      M 98.5 126.2
-      L 109.5 125.5
-      L 107.2 128.6
-      L 97.5 128.8
-      Z
-
-      M 215.5 119.2
-      L 228.4 118
-      L 228.6 121.2
-      L 217.2 121.8
-      Z
-
-      M 102 143.5
-      L 157 143.5
-      L 156 145.4
-      L 103 145.4
-      Z
-    "/>
-
-    <use href="#m4wheel" x="73.9" y="145.5"/>
-    <use href="#m4wheel" x="185.1" y="145.5"/>
-
-    <!-- Minimalist Collector Plinth Horizon -->
-    <rect x="38" y="173" width="180" height="2" rx="1" fill="url(#plinth)"/>
+  <rect width="256" height="256" rx="56" fill="#090909"/>
+  <g transform="translate(128 128) scale(-.115 .115) translate(-1280 -810)">
+    <path fill="#fff" d="M328 935L323 903L325 874L347 833L341 792L355 763L355 739L368 710L376 707L371 686L382 675L378 664Q405 662 426 669Q492 664 543 648C647 616 792 575 899 553L902 544Q919 541 949 544C1010 534 1080 527 1122 525L1112 516Q1176 513 1261 526C1323 532 1356 541 1405 564Q1509 610 1628 684C1765 692 1937 697 2045 724C2132 745 2199 780 2214 800Q2228 821 2233 862L2226 880L2235 921L2239 995L2229 1006L2182 1005L2177 1015L2138 1016C2153 890 2074 793 1963 793C1858 793 1770 876 1781 1010Q1435 994 1055 989Q937 989 866 1003C876 888 800 794 692 794C590 794 523 872 523 981Q489 966 413 956Z"/>
+    <g fill="#090909">
+      <path d="M742 646Q723 642 766 616C808 592 987 550 1143 543C1260 538 1311 548 1371 574C1445 605 1546 661 1625 714L1080 683Q887 672 742 646Z"/>
+      <path d="M355 709Q403 702 473 706Q488 707 489 725L396 763Q367 773 350 763Z M1674 762Q1733 758 1769 817L1750 855Z M2084 792C2112 764 2185 777 2207 813L2207 840Q2137 824 2084 792Z"/>
+      <path d="M2194 947Q2204 879 2234 865L2228 898Z M1095 743Q1132 732 1188 745L1184 754L1106 750Z"/>
+      <path d="M946 907Q1097 946 1289 948L1636 968L1248 962Q1076 959 946 907Z"/>
+    </g>
+    <path d="M1050 548L1080 685" fill="none" stroke="#fff" stroke-width="14"/>
+    <path d="M1470 666L1464 641Q1461 623 1501 630L1541 645Q1546 652 1529 676L1539 692L1484 688Z" stroke="#fff" stroke-width="7" fill="#090909"/>
+    <path d="M1074 682Q1028 768 1054 838L1098 943Q1115 978 1211 979L1644 988Q1667 774 1648 747L1621 712" fill="none" stroke="#090909" stroke-width="6"/>
+    <path d="M368 743L389 746L433 717L450 717L395 754L368 753Z M2105 791Q2158 779 2180 805L2156 796L2128 801Z" fill="#fff"/>
+    <use href="#alloy" transform="translate(692 960) rotate(33)"/>
+    <use href="#alloy" transform="translate(1963 960) rotate(47) scale(.975)"/>
   </g>
 </svg>

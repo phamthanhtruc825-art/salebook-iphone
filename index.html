@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="车模助手">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=4">
-  <link rel="icon" type="image/svg+xml" href="./mark.svg?v=4">
-  <link rel="manifest" href="./manifest.webmanifest?v=4">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=5">
+  <link rel="icon" type="image/svg+xml" href="./mark.svg?v=5">
+  <link rel="manifest" href="./manifest.webmanifest?v=5">
   <link rel="stylesheet" href="./style.css">
   <title>车模助手</title>
 </head>
@@ -32,22 +32,27 @@
     <section id="home" aria-label="主页">
       <div id="updateBanner" class="updateBanner" hidden><div><strong id="updateTitle">发现新版本</strong><small id="updateSummary"></small></div><button class="primary" data-apply-update>立即更新</button></div>
       <article class="homeOverview">
-        <img class="appMark" src="./mark.svg?v=4" alt="" width="112" height="112">
+        <img class="appMark" src="./mark.svg?v=5" alt="" width="112" height="112">
         <dl class="homeMetrics">
           <div><div class="line"><dt>本月总净利</dt><button class="iconButton" id="hideFinance" aria-label="隐藏金额"><i data-icon="eye"></i></button></div><dd id="monthProfit">¥0.00</dd></div>
           <div><dt>待交付定制</dt><dd id="homeWaiting">0 台</dd></div>
         </dl>
       </article>
       <div class="homeSections">
-        <section class="homeGroup"><h3>直售车专区</h3><div class="homeGrid">
+        <nav class="business" aria-label="选择业务">
+          <button data-area="direct" aria-pressed="true" aria-controls="directTools">直售车</button>
+          <button data-area="custom" aria-pressed="false" aria-controls="customTools">定制车</button>
+          <button data-area="ledger" aria-pressed="false" aria-controls="ledgerTools">记账本</button>
+        </nav>
+        <section class="homeGroup" id="directTools" aria-label="直售车"><div class="homeGrid">
           <button class="homeTile" data-route="direct-price"><i data-icon="tag"></i><b>按档位定卖价</b><span>由成本反推建议价</span></button>
           <button class="homeTile" data-route="direct-profit"><i data-icon="chart"></i><b>输卖价查利润</b><span>计算砍价后的净利</span></button>
         </div></section>
-        <section class="homeGroup"><h3>定制车专区</h3><div class="homeGrid">
+        <section class="homeGroup" id="customTools" aria-label="定制车" hidden><div class="homeGrid">
           <button class="homeTile" data-route="custom-price"><i data-icon="wrench"></i><b>报价与定卖价</b><span>按规格生成报价单</span></button>
           <button class="homeTile" data-route="custom-profit"><i data-icon="chart"></i><b>输卖价查利润</b><span>核算整单实际盈亏</span></button>
         </div></section>
-        <section class="homeGroup"><h3>独立账本专区</h3><div class="homeGrid">
+        <section class="homeGroup" id="ledgerTools" aria-label="记账本" hidden><div class="homeGrid">
           <button class="homeTile" data-route="direct-ledger"><i data-icon="book"></i><b>直售车记账本</b><span>收支与交易</span></button>
           <button class="homeTile" data-route="custom-ledger"><i data-icon="book"></i><b>定制车记账本</b><span>排单与交付</span></button>
         </div></section>
@@ -55,6 +60,7 @@
       <p class="caption homeStatus" id="linkHealth" role="status"></p>
     </section>
     <section id="pricing" hidden>
+      <nav id="steps" aria-label="核算步骤"></nav>
       <article class="hero" id="hero">
         <div class="heroCopy">
           <h1 id="quoteTitle">直售车</h1>
@@ -62,7 +68,7 @@
           <strong class="heroPrice" id="quote">—</strong>
           <button class="textButton" id="explain" disabled><i data-icon="info"></i>费用明细</button>
         </div>
-        <img class="appMark" src="./mark.svg?v=4" alt="" width="96" height="96">
+        <img class="appMark" src="./mark.svg?v=5" alt="" width="96" height="96">
         <dl class="heroStats">
           <div><dt id="earnLabel">净利润</dt><dd id="earn">—</dd></div>
           <div><dt>利润率</dt><dd id="profitRate">—</dd></div>
@@ -72,10 +78,9 @@
       </article>
       <div class="workspace">
         <div class="stack" id="estimate">
-          <section id="quickInputs" class="card stack" hidden><h2>成交核算</h2></section>
-          <section class="card">
-            <div class="line"><h2>车型与平台</h2></div>
-            <div class="platforms" aria-label="销售平台"></div>
+          <section id="quickInputs" class="card stack" data-pane="vehicle" hidden><h2>成交核算</h2></section>
+          <section class="card stack" id="vehicleData" data-pane="vehicle">
+            <h2>车辆资料</h2>
             <div class="vehicleMemory">
   <div class="vehicleFields">
     <label class="field"><span>品牌</span><input name="brand" autocomplete="off" placeholder="如 NOREV" maxlength="60"></label>
@@ -84,18 +89,18 @@
   </div>
 </div>
             <div class="scales" aria-label="车模比例"></div>
-          </section>
-          <section class="card stack">
-            <h2 id="baseCostTitle">进货成本</h2>
             <div id="costSlot"><label class="field" id="primaryCost"><span class="costName">进货成本</span><span class="amountInput">¥ <input name="cost" inputmode="decimal" placeholder="0.00"></span></label></div>
+          </section>
+          <section class="card stack" data-pane="parts">
             <div class="modifications" hidden></div>
           </section>
-          <section class="card stack">
-            <div class="line"><h2>附加费用</h2><button id="editRates" class="textButton">默认费率</button></div>
+          <section class="card stack" data-pane="fees">
+            <div class="line"><h2>销售平台</h2><button id="editRates" class="textButton">默认费率</button></div>
+            <div class="platforms" aria-label="销售平台"></div>
             <div class="fees"></div>
           </section>
         </div>
-        <div class="stack" id="pricingAside">
+        <div class="stack" id="pricingAside" data-pane="result">
           <section class="card stack" id="checkPrice">
             <h2 id="checkHeading">买家砍价</h2>
             <label class="field" id="manualField"><span id="inputPriceLabel">输入售价查利润</span><span class="amountInput">¥ <input id="manual" inputmode="decimal" placeholder="0.00"></span></label>
@@ -119,6 +124,11 @@
           </section>
         </div>
       </div>
+      <p id="stepNotice" role="status" class="notice" hidden></p>
+      <div class="stepNav" id="stepNav">
+        <button id="prevStep" class="secondary">上一步</button>
+        <button id="nextStep" class="primary">下一步</button>
+      </div>
     </section>
     <section id="history" hidden>
 
@@ -126,7 +136,7 @@
         <div class="line"><h2 id="sumLabel">本月净利润</h2><div class="seg" id="period"><button data-period="day">今天</button><button data-period="month">本月</button><button data-period="all">全部</button></div></div>
         <div class="line ledgerAmount">
           <strong class="heroPrice" id="totalProfit">¥0.00</strong>
-          <img class="appMark" src="./mark.svg?v=4" alt="" width="72" height="72">
+          <img class="appMark" src="./mark.svg?v=5" alt="" width="72" height="72">
         </div>
         <dl class="heroStats">
           <div><dt>成交金额</dt><dd id="sales"></dd></div><div><dt>总支出</dt><dd id="spent"></dd></div><div><dt>成交笔数</dt><dd id="count"></dd></div><div id="waitingMetric" hidden><dt>待交付</dt><dd id="waitingCount"></dd></div>

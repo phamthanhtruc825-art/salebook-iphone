@@ -477,20 +477,102 @@ function showThemes(){
   if(!$('themePicker').open)openDialog($('themePicker'));
 }
 $('themes').onclick=$('themesSettings').onclick=showThemes;
+const businesses=document.querySelectorAll('[data-area]');
+function selectBusiness(area){
+  businesses.forEach(btn=>{
+    const selected=btn.dataset.area===area;
+    btn.setAttribute('aria-pressed',String(selected));
+    $(btn.getAttribute('aria-controls')).hidden=!selected;
+  });
+}
+businesses.forEach(btn=>btn.onclick=()=>selectBusiness(btn.dataset.area));
+
+let flow=[],stepIndex=0;
+const stepNames={vehicle:'车辆',parts:'改装',fees:'费用',result:'结果'};
+function setupFlow(){
+  flow=kind==='custom'?['vehicle','parts','fees','result']:['vehicle','fees','result'];
+  $('steps').replaceChildren(...flow.map((key,i)=>{
+    const button=mk('button');
+    button.dataset.step=key;
+    button.append(mk('span',i+1),mk('b',key==='result'&&!profitPage?'报价':stepNames[key]));
+    button.onclick=()=>visitStep(i);
+    return button;
+  }));
+  displayStep(0);
+}
+function displayStep(i){
+  const active=flow[i];
+  if(!active)return;
+  stepIndex=i;
+  estimate.memory.close();
+  message('stepNotice');
+  $('pricing').dataset.step=active;
+  for(const section of $('pricing').querySelectorAll('[data-pane]')){
+    section.hidden=section.dataset.pane!==active || (section.id==='quickInputs' && !profitPage);
+  }
+  $('estimate').hidden=active==='result';
+  $('costSlot').hidden=profitPage;
+  for(const [index,btn] of [...$('steps').children].entries()){
+    if(index===i)btn.setAttribute('aria-current','step');
+    else btn.removeAttribute('aria-current');
+    btn.classList.toggle('passed',index<i);
+  }
+  $('prevStep').hidden=i===0;
+  $('nextStep').hidden=i===flow.length-1;
+  const next=flow[i+1];
+  text('nextStep',next==='result'?(profitPage?'查看净利润':'查看报价方案'):next==='parts'?'选择改装项目':'确认平台与费用');
+  window.scrollTo(0,0);
+  updateFloat();
+}
+function problemStep(){
+  if(decimal(one(estimate,'cost').value)==null)
+    return ['vehicle',kind==='custom'?'请填写有效的底车成本。':'请填写有效的进货成本。'];
+  if(profitPage && decimal($('manual').value)==null)
+    return ['vehicle','请填写有效的成交价。'];
+  if(kind==='custom'){
+    const badPart=Object.values(estimate.parts).some(value=>decimal(value)==null);
+    const total=one(estimate,'baseQuote').value.trim();
+    const values=Object.values(readPartQuotes(estimate));
+    const base=total?decimal(total):0;
+    if(badPart || (!profitPage && (base==null || values.includes(null) || values.reduce((sum,x)=>sum+x,base)>LIMIT)))
+      return ['parts','请检查所选改装项目的成本与报价。'];
+  }
+  if(!pricedOrder)return ['fees','请检查运费、包装及平台费率。'];
+  return null;
+}
+function visitStep(i){
+  if(!flow[i])return;
+  if(i>stepIndex){
+    const issue=problemStep();
+    if(issue && flow.indexOf(issue[0])<i){
+      displayStep(flow.indexOf(issue[0]));
+      message('stepNotice',issue[1]);
+      $('stepNotice').scrollIntoView({block:'nearest'});
+      return;
+    }
+  }
+  if(flow[stepIndex]==='vehicle')estimate.memory.rememberAll();
+  saveDraft();
+  displayStep(i);
+}
+$('prevStep').onclick=()=>visitStep(stepIndex-1);
+$('nextStep').onclick=()=>visitStep(stepIndex+1);
+estimate.addEventListener('input',()=>message('stepNotice'));
+$('stepNav').prepend($('floating'));
 $('clear').onclick=()=>{
   fillForm(estimate,{...baseDraft(),kind});
   selected=1;mode=profitPage?'manual':'tier';$('manual').value='';
   estimate.memory.close();
-  updateQuote();saveDraft();
+  displayStep(0);updateQuote();saveDraft();
 };
 function profitStatus(data) {
   return (data.profit<0?'亏本 '+amount(Math.abs(data.profit)):'净赚 '+gain(data.profit))+' · 利润率 '+margin(data);
 }
 function updateFloat() {
-  const button=$('useQuote').getBoundingClientRect();
+  const button=$(flow[stepIndex]==='result'?'useQuote':'nextStep').getBoundingClientRect();
   const hero=$('hero').getBoundingClientRect();
   const screen=window.visualViewport?.height ?? innerHeight;
-  const visibleButton=button.bottom>0 && button.top<screen-8;
+  const visibleButton=button.height>0 && button.bottom>0 && button.top<screen-8;
   $('floating').hidden=!(innerWidth<780 && page!=='ledger' && page!=='home' && hero.bottom<=0 && result && !visibleButton);
 }
 window.addEventListener('scroll',updateFloat,{passive:true});
@@ -501,7 +583,7 @@ window.visualViewport?.addEventListener('resize',()=>{
   document.documentElement.style.setProperty('--keyboard-inset',Math.max(0,innerHeight-viewport.height-viewport.offsetTop)+'px');
   updateFloat();
 });
-$('jumpQuote').onclick=()=>$('hero').scrollIntoView({block:'start'});
+$('jumpQuote').onclick=()=>window.scrollTo(0,0);
 $('floatBook').onclick=()=>openQuoteEntry();
 
 function updateQuote() {
@@ -524,7 +606,9 @@ function updateQuote() {
   const label=profitPage?(result?.profit<0?'亏本差额':'实得净利润'):mode==='parts'?'分项总报价':'建议卖价';
   text('earnLabel',profitPage?'总成本支出':'净利润');
   text('priceLabel',label);
-  text('quote',result?(profitPage?gain(result.profit):amount(result.price)):'—');
+  $('hero').classList.toggle('awaiting',!result);
+  text('quote',result?(profitPage?gain(result.profit):amount(result.price)):
+    !one(estimate,'cost').value||profitPage&&!quoteInput?(profitPage?'填写卖价与成本':'填写成本后计算'):'请核对金额');
   $('quote').classList.toggle('loss',profitPage && result?.profit<0);
   $('quote').classList.toggle('long',!!result && result.price>=10000000);
   text('earn',result?(profitPage?amount(result.spent):gain(result.profit)):'—');
@@ -537,7 +621,7 @@ function updateQuote() {
   feedback.classList.toggle('loss',result?.profit<0);
   feedback.textContent=result
     ? profitStatus(result)+' · 总成本 '+amount(result.spent)+' · 平台扣费 '+amount(result.service)
-    : '填好成本与售价后计算净利润';
+    : profitPage?'填好成本与售价后计算净利润':'请选择可用的利润档位。';
   $('profitBreakdown').replaceChildren(...(profitPage && result?breakdown(order,result):[]));
   $('profitBreakdown').hidden=!profitPage || !result;
   message('costError',mode==='manual' && quoteInput && manual==null
@@ -783,6 +867,7 @@ function showPage(key) {
   if(page==='ledger')ledgerFilters[ledgerKind]={period,orderStatus,platform,term:$('search').value};
   route=key;
   page=next.page;
+  if(page!=='home')selectBusiness(page==='ledger'?'ledger':pathsFor(page));
   profitPage=!!next.profit;
   const ledger=page==='ledger', home=page==='home';
   $('home').hidden=!home;
@@ -808,8 +893,6 @@ function showPage(key) {
   }else{
     kind=page;
     text('quoteTitle',pane[kind]);
-    text('baseCostTitle',kind==='custom'?(profitPage?'改装成本':'基础与定制成本'):'进货成本');
-    $('baseCostTitle').parentElement.hidden=profitPage && kind==='normal';
     text('checkHeading',profitPage?'费用与净利':kind==='custom'?'对客报价':'核算结果');
     text('inputPriceLabel',kind==='custom'?'客户成交总卖价':'卖价 / 买家出价');
     $('quickInputs').hidden=!profitPage;
@@ -827,6 +910,7 @@ function showPage(key) {
     }
     estimate.memory.close();
     loadDraft();
+    setupFlow();
     updateQuote();
   }
   window.scrollTo(0,0);

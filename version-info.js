@@ -1,1 +1,1 @@
-export const current={"version":"4.0.4","sequence":4,"summary":"启用 BMW M4 图标。更新保留本机账本、照片、词库和设置"};
+export const current={"version":"4.0.5","sequence":5,"summary":"全新左向 M4 侧影。首页按业务选择，定价分步完成，保留本机账本与设置"};
