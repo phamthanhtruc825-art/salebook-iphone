@@ -760,7 +760,7 @@ function modelArt(title) {
     const terms=aliases[id] ?? [id,id.replace('series','')+'系'];
     if(terms.some(term=>clean.includes(term)))return catalogue.find(asset=>asset.id===id);
   }
-  return {src:'./mark.svg'};
+  return {src:document.querySelector('#home .appMark').getAttribute('src')};
 }
 const ledgerFilters={};
 $('search').oninput=renderBook;

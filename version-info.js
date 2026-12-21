@@ -1,1 +1,1 @@
-export const current={"version":"4.0.2","sequence":2,"summary":"统一车模助手图标和七个页面主图，车模照片保留在独立图库中"};
+export const current={"version":"4.0.3","sequence":3,"summary":"同步车模助手各页徽标、主屏幕图标和启动标识，刷新离线图标缓存"};
