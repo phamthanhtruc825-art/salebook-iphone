@@ -42,6 +42,7 @@ const lanHost=document.querySelector('meta[name=salebook-lan]')?.content;
 let book=fresh(),state,kind='normal',page='home',route,result,pricedOrder;
 let ledgerKind='normal',orderStatus='all',platform='全部',period='month',selected=1,mode='tier',profitPage=false;
 let pendingUpdate=false,storeOK=false,editing=null,displayedQuote,quotePNG,toastTimer,quoteSource;
+let entryUsesQuoteTotal=false;
 const modalFocus=new WeakMap();
 const rateMemory=readRateMemory();
 const freeItems=new Set(['配件','拉花','其他定制']);
@@ -231,9 +232,11 @@ function setupEditor(root,refresh) {
       showRateSelection(root);
     }
     if(root===form && input.name==='kind') {
+      if(input.value==='normal' && entryUsesQuoteTotal)one(form,'price').value='';
       root.dataset.kind=input.value;
       renderParts(root);
     }
+    if(root===form && input.name==='price')entryUsesQuoteTotal=false;
     refresh();
   });
   one(root,'rate').addEventListener('change',()=>{
@@ -313,7 +316,15 @@ function readPartQuotes(root) {
   const entries=Object.entries(root.partQuotes).filter(([part,value])=>Object.hasOwn(root.parts,part) && value.trim()!=='');
   return Object.fromEntries(entries.map(([name,value])=>[name,decimal(value)]));
 }
-function getOrder(root) {
+function readCustomQuotes(root) {
+  const partQuotes=readPartQuotes(root);
+  const base=one(root,'baseQuote').value.trim();
+  const baseQuote=base?decimal(base):undefined;
+  const invalid=baseQuote===null || Object.values(partQuotes).includes(null);
+  const subtotal=invalid?null:quoteSum({kind:'custom',baseQuote,partQuotes});
+  return {partQuotes,baseQuote,subtotal};
+}
+function getOrder(root,customQuotes) {
   const isCustom=root.dataset.kind==='custom';
   const cost=decimal(one(root,'cost').value);
   const shipping=shipField(root);
@@ -325,14 +336,10 @@ function getOrder(root) {
   const partValues=Object.values(currentParts);
   let details={};
   if(isCustom) {
-    const partQuotes=readPartQuotes(root);
-    const base=one(root,'baseQuote').value.trim();
-    const baseQuote=base?decimal(base):undefined;
+    const {partQuotes,baseQuote,subtotal}=customQuotes ?? readCustomQuotes(root);
     root.querySelector('.partsTotal').textContent=partValues.includes(null)?'待填写':amount(partValues.reduce((sum,n)=>sum+n,0));
-    const total=Object.values(partQuotes).reduce((sum,n)=>sum+(n ?? 0),baseQuote ?? 0);
-    const invalid=Object.values(partQuotes).includes(null) || baseQuote===null || total>LIMIT;
-    root.querySelector('.quotesTotal').textContent=invalid?'检查金额':amount(total);
-    if(invalid && !(root===estimate && profitPage))return null;
+    root.querySelector('.quotesTotal').textContent=subtotal==null?'检查金额':amount(subtotal);
+    if(subtotal==null && !(root===estimate && profitPage))return null;
     details={specs:{...root.specs},partQuotes:Object.fromEntries(Object.entries(partQuotes).filter(([,value])=>value!=null)),
       ...(baseQuote==null?{}:{baseQuote})};
   }
@@ -778,14 +785,39 @@ $('explain').onclick=()=>{
   openDialog($('details'));
 };
 function showEntryPreview() {
-  const order=getOrder(form);
-  const price=decimal(one(form,'price').value);
+  const custom=form.dataset.kind==='custom';
+  const quotes=custom?readCustomQuotes(form):null;
+  const priceInput=one(form,'price');
+  $('entryQuoteMode').hidden=!custom;
+  if(custom){
+    const parts=Object.keys(form.parts);
+    const complete=quotes.subtotal!=null &&
+      (quotes.baseQuote!=null || parts.length>0) &&
+      parts.every(part=>Object.hasOwn(quotes.partQuotes,part));
+    if(entryUsesQuoteTotal)priceInput.value=complete?cash(quotes.subtotal):'';
+    const reset=$('resetEntryPrice');
+    reset.hidden=entryUsesQuoteTotal;
+    reset.disabled=!complete;
+    let hint='选好改装项目后自动填价，底车对客价选填。';
+    if(!entryUsesQuoteTotal)hint='使用当前成交价，也可按分项重新汇总。';
+    else if(complete)hint=quotes.baseQuote==null?'已按分项报价填入，底车未单独计价。':'已按底车对客价与各项改装报价合计。';
+    else if(parts.length || quotes.baseQuote!==undefined)hint='请检查各项对客报价，免费项目填 0。';
+    text('entryPriceHint',hint);
+  }
+  const order=getOrder(form,quotes);
+  const price=decimal(priceInput.value);
   const result=order && price!=null ? settle(order,price):null;
   text('balance',result?profitStatus(result)+' · 总支出 '+amount(result.spent):'填好成本与成交价后显示盈亏');
   $('balance').classList.toggle('loss',result?.profit<0);
 }
+$('resetEntryPrice').onclick=()=>{
+  entryUsesQuoteTotal=true;
+  showEntryPreview();
+  one(form,'price').focus();
+};
 function openEntry(entry=null,quoteOrder=null,price=null) {
   editing=entry;
+  entryUsesQuoteTotal=entry==null && price==null;
   const source=entry ?? quoteOrder;
   const order=source?draftFor(source):{...baseDraft(),kind:page==='ledger'?ledgerKind:kind};
   if(entry){

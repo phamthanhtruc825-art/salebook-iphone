@@ -512,6 +512,7 @@ main { padding: 20px 0 calc(46px + env(safe-area-inset-bottom)); }
   background: var(--panel);
 }
 .card .textButton,.dialogHead .textButton,.dateField .textButton { background: var(--field); }
+#entryQuoteMode button { flex-shrink: 0; }
 .textButton svg { width: 15px; height: 15px; }
 
 /* 三级分步核算页 & 四级报价结果页（#pricing & #delivery） */

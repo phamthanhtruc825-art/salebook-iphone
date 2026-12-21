@@ -1,1 +1,1 @@
-export const current={"version":"4.0.9","sequence":9,"summary":"新增通用外部数据导入引擎：支持 Excel (.xlsx)、CSV/TSV (UTF-8/GBK)、JSON 及直接粘贴表格/记账文本，带智能列识别、预览与防重。"};
+export const current={"version":"4.0.10","sequence":10,"summary":"新建定制车账目时，按对客报价自动汇总填入成交价。支持手动改价与一键重新汇总。"};
