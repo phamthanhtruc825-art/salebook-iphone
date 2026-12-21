@@ -6,17 +6,49 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="车模助手">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=7">
-  <link rel="icon" type="image/svg+xml" href="./mark.svg?v=7">
-  <link rel="manifest" href="./manifest.webmanifest?v=7">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=8">
+  <link rel="icon" type="image/svg+xml" href="./mark.svg?v=8">
+  <link rel="manifest" href="./manifest.webmanifest?v=8">
   <link rel="stylesheet" href="./style.css">
   <title>车模助手</title>
 </head>
 <body>
+  <svg id="m4Sprite" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <linearGradient id="m4PodBg" x1="0.18" y1="0" x2="0.82" y2="1">
+        <stop offset="0%" stop-color="#222227"/>
+        <stop offset="50%" stop-color="#131317"/>
+        <stop offset="100%" stop-color="#08080B"/>
+      </linearGradient>
+      <linearGradient id="m4PlinthGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+        <stop offset="20%" stop-color="#FFFFFF" stop-opacity="0.3"/>
+        <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.62"/>
+        <stop offset="80%" stop-color="#FFFFFF" stop-opacity="0.3"/>
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+      </linearGradient>
+      <g id="m4WheelDef">
+        <circle r="14.1" fill="none" stroke="#FFFFFF" stroke-width="1.85"/>
+        <g fill="none" stroke="#FFFFFF" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M0.00 -3.80L0.00 -7.40M0.00 -7.40L-4.46 -12.95M0.00 -7.40L4.46 -12.95"/><path d="M3.61 -1.17L7.04 -2.29M7.04 -2.29L10.94 -8.24M7.04 -2.29L13.70 0.24"/><path d="M2.23 3.07L4.35 5.99M4.35 5.99L11.22 7.86M4.35 5.99L4.01 13.10"/><path d="M-2.23 3.07L-4.35 5.99M-4.35 5.99L-4.01 13.10M-4.35 5.99L-11.22 7.86"/><path d="M-3.61 -1.17L-7.04 -2.29M-7.04 -2.29L-13.70 0.24M-7.04 -2.29L-10.94 -8.24"/></g>
+        <circle r="3.9" fill="#FFFFFF"/>
+        <circle r="1.55" fill="#101013"/>
+      </g>
+      <g id="m4CarGroup">
+        <path fill="#FFFFFF" fill-rule="evenodd" d="M136.72 93.13L141.97 93.08L149.76 93.35L158.90 94.11L165.61 95.13L166.69 95.11L168.34 94.40L169.64 94.08L171.52 93.90L173.94 94.09L174.30 94.47L175.17 96.32L175.82 97.01L183.56 99.01L192.96 101.97L203.44 105.72L208.06 107.55L208.18 107.65L208.33 107.77L211.28 108.82L216.40 109.88L221.49 110.71L223.64 110.70L224.77 110.30L226.35 110.03L228.21 110.22L230.63 110.23L230.72 110.32L230.72 110.59L230.09 111.21L228.41 111.95L226.33 112.37L226.23 112.47L226.23 112.74L226.33 112.83L226.60 112.85L228.21 112.58L230.36 111.60L230.63 111.54L230.90 111.60L231.54 112.74L231.54 113.54L231.26 114.89L230.63 116.95L229.82 116.66L227.13 116.14L224.99 116.06L216.12 116.11L214.51 116.34L213.94 116.60L213.03 117.84L212.96 118.11L212.94 118.38L213.23 118.96L215.85 120.36L221.17 122.41L221.12 122.68L221.07 122.95L220.60 123.49L220.54 123.75L218.95 125.64L217.73 126.52L216.39 127.06L215.58 127.15L215.43 127.25L215.31 127.36L213.43 127.68L213.29 127.79L213.16 127.90L212.36 127.95L212.20 128.05L212.09 128.14L211.28 128.22L210.75 128.44L209.94 128.48L209.78 128.59L209.67 128.69L208.87 128.76L208.33 129.00L205.10 129.55L204.57 129.78L203.76 129.82L203.60 129.93L203.49 130.01L201.88 130.30L199.19 128.48L198.12 127.95L194.09 126.61L192.48 126.31L190.33 126.29L187.91 126.32L186.03 126.60L184.15 127.13L180.69 128.75L177.58 131.01L176.36 132.22L174.63 134.53L173.30 136.92L171.95 140.68L171.79 141.53L170.70 141.78L167.49 141.90L166.15 142.14L163.19 142.17L162.12 142.39L154.60 142.71L153.52 142.94L150.84 142.98L149.76 143.21L148.15 143.27L147.88 143.25L147.61 143.20L147.51 143.10L147.53 142.83L150.14 137.72L151.48 133.96L152.55 129.93L152.65 129.13L152.72 129.03L152.82 128.86L153.41 124.83L154.87 124.48L160.69 124.29L160.51 124.12L160.24 124.10L154.60 124.19L153.40 124.02L153.07 121.07L152.55 118.92L152.45 118.77L152.35 118.65L151.48 115.69L150.75 114.08L150.74 113.81L150.84 113.73L157.28 113.40L164.00 112.86L184.96 109.62L187.10 109.08L187.49 108.44L187.48 108.17L187.10 107.51L185.08 105.49L183.58 104.29L182.52 103.77L173.67 101.07L168.03 99.74L158.08 97.87L148.96 96.76L144.93 96.50L132.84 96.49L127.46 97.07L123.16 97.85L120.48 98.66L117.79 99.73L111.91 102.70L103.92 107.62L100.63 109.42L99.48 110.43L94.96 113.61L92.27 113.71L91.59 113.54L92.30 112.89L94.04 111.68L103.75 105.25L109.13 102.02L115.61 98.61L117.05 97.69L115.89 97.06L115.64 96.99L115.37 96.97L115.10 97.00L114.84 97.04L111.34 98.65L104.09 102.41L95.22 107.52L87.38 112.51L86.36 113.07L85.77 113.01L92.20 108.74L101.87 103.10L107.37 100.08L115.43 96.32L120.21 94.92L124.51 94.12L131.76 93.34L136.06 93.25ZM179.04 98.39L178.06 99.04L178.09 99.31L189.79 102.90L190.55 103.03L206.72 108.55L209.67 109.08L209.94 109.05L210.03 108.98L209.67 108.59L208.33 108.04L207.04 107.66L204.84 106.71L202.74 106.05L195.97 103.48L195.22 103.36L194.36 102.96L184.42 99.72L183.66 99.62L179.58 98.38L179.31 98.37ZM152.69 98.77L153.07 98.77L153.09 99.57L151.42 105.71L150.45 108.71L149.58 112.20L149.22 112.54L149.06 112.47L148.98 112.20L149.06 111.93L149.12 111.66ZM105.36 108.46L105.97 108.41L107.53 108.67L108.22 109.00L108.74 109.51L108.98 110.32L108.97 111.13L108.73 113.28L108.48 114.08L107.80 114.66L106.51 115.00L102.75 115.01L101.40 114.72L100.85 114.27L100.55 113.50L100.24 111.93L100.25 110.32L100.87 109.70L101.40 109.45L103.87 108.66ZM78.91 113.00L82.60 112.88L84.76 113.37L87.82 113.81L86.09 114.52L82.06 116.63L79.64 117.39L78.03 117.68L74.00 117.99L72.66 118.24L70.51 118.26L69.16 118.51L66.75 118.53L65.67 118.76L61.10 119.06L60.03 119.29L58.42 119.34L57.34 119.61L56.00 119.64L55.19 119.85L53.85 119.88L53.04 120.11L49.82 120.42L49.28 120.63L46.87 120.96L46.33 121.20L45.52 121.23L44.99 121.46L44.18 121.50L43.64 121.72L42.84 121.77L42.66 121.86L42.57 121.94L39.61 122.57L35.31 123.92L33.66 124.60L28.33 125.79L28.18 125.89L28.06 125.97L27.79 126.00L27.52 125.98L26.78 125.40L25.81 124.02L25.85 123.75L28.38 122.36L35.10 119.43L39.12 118.07L43.64 116.94L49.55 115.87L59.76 114.55L68.63 113.73L71.04 113.67L72.12 113.48ZM149.12 113.82L150.03 113.76L150.38 114.08L151.19 116.23L151.24 116.50L151.26 116.77L152.25 119.46L152.34 120.26L152.81 121.87L152.97 124.02L152.72 124.15L148.96 124.43L145.19 124.44L144.12 124.60L139.55 124.70L138.48 124.87L133.64 124.97L132.30 125.17L128.27 125.24L127.19 125.41L118.06 125.78L116.99 125.95L108.93 126.32L107.58 126.54L104.90 126.59L103.28 126.83L100.87 126.86L99.79 127.08L97.10 127.15L95.76 127.36L92.92 127.51L93.07 127.64L93.34 127.65L96.30 127.61L98.18 127.38L101.13 127.36L102.48 127.15L111.34 126.83L112.69 126.63L131.49 125.76L132.84 125.56L142.51 125.22L143.58 125.04L147.61 124.95L148.69 124.76L152.72 124.72L152.83 124.83L152.85 125.10L152.83 126.17L152.25 129.40L152.17 129.50L152.08 129.66L151.99 130.47L151.27 132.62L150.91 134.23L149.84 137.19L148.26 140.68L146.79 143.21L145.46 144.58L144.46 145.22L141.16 146.15L136.60 146.70L132.84 146.74L130.15 146.94L106.24 147.27L104.36 147.44L91.46 147.54L89.85 147.72L89.58 147.71L89.22 147.40L88.68 145.51L88.63 143.63L88.38 142.29L88.36 140.41L88.13 139.34L88.09 136.65L87.88 135.57L87.83 131.54L87.64 129.93L87.85 125.10L88.14 122.68L88.66 120.53L89.87 118.55L91.46 117.03L96.30 116.89L97.91 116.67L105.16 116.35L107.04 116.13L110.27 116.09L115.64 115.65L129.88 115.01ZM88.38 114.08L88.51 113.99L88.78 113.96L92.00 113.91L93.88 113.93L94.15 113.98L94.21 114.08L90.39 117.17L88.41 119.99L87.87 121.87L87.81 122.95L87.61 123.50L87.31 125.90L87.31 133.16L87.54 134.50L87.58 137.19L87.83 138.53L88.11 144.44L88.40 146.32L88.86 147.40L88.87 147.66L88.78 147.77L83.40 147.81L80.99 148.06L75.34 148.03L74.64 142.02L74.11 139.87L73.57 138.26L71.97 135.06L70.77 133.30L67.68 130.21L65.91 129.02L62.72 127.41L60.03 126.60L58.15 126.32L53.85 126.31L50.09 127.14L46.60 128.71L42.81 126.07L40.67 125.00L38.81 124.46L35.62 124.29L37.19 123.65L39.88 123.05L40.04 122.95L40.15 122.86L42.30 122.31L43.10 122.25L43.27 122.14L43.37 122.05L52.78 120.43L56.27 120.08L57.07 119.84L58.68 119.81L59.49 119.61L61.37 119.58L62.45 119.37L64.60 119.28L65.40 119.08L67.28 119.04L68.36 118.80L70.51 118.77L72.12 118.50L74.27 118.50L75.07 118.32L77.22 118.24L79.37 117.95L80.97 117.39L85.01 115.34L85.28 115.28L85.55 115.25ZM141.44 118.83L138.75 119.61L137.81 120.27L137.31 120.80L137.30 121.07L137.32 121.33L137.68 122.00L139.01 122.79L139.82 123.06L142.24 123.32L145.73 122.78L146.93 122.14L147.63 121.26L147.71 120.54L147.34 119.85L146.78 119.34L145.73 118.81L143.85 118.66ZM142.57 119.98L146.00 119.90L146.81 120.16L147.19 120.53L147.18 120.80L146.81 121.15L146.00 121.45L140.36 121.48L139.01 121.74L138.21 121.70L137.67 121.07L137.89 120.87L138.02 120.78L139.28 120.45ZM230.05 121.93L230.14 121.81L230.36 121.64L230.57 121.82L230.66 121.93L231.49 124.06L231.82 125.63L231.86 128.05L232.66 129.63L234.90 132.81L235.47 133.96L235.23 137.40L233.20 140.95L232.82 142.29L232.51 142.63L232.24 142.67L227.94 142.97L226.87 143.17L225.96 143.10L226.27 141.23L228.03 134.76L228.19 133.16L228.16 132.89L228.09 132.62L227.94 132.53L224.99 143.41L223.64 143.71L219.88 144.07L216.39 144.60L213.16 145.40L209.67 146.66L209.40 146.73L209.13 146.68L208.42 141.49L207.36 137.99L205.22 133.99L204.29 132.76L202.42 130.71L203.22 130.39L205.37 130.04L206.99 129.55L207.79 129.49L209.40 129.01L210.21 128.96L210.37 128.86L210.48 128.77L212.63 128.42L212.78 128.32L212.90 128.21L213.70 128.15L213.86 128.05L213.97 127.95L215.85 127.62L216.00 127.51L216.12 127.41L217.46 127.08L218.81 126.27L219.87 125.22L221.16 123.22L221.76 122.60L222.84 123.06L224.18 123.36L228.21 123.33L229.01 123.06ZM82.06 122.83L81.25 123.11L80.31 123.76L79.25 124.57L77.62 126.16L76.58 127.28L76.02 128.86L76.31 130.20L77.38 132.62L81.96 141.22L82.60 142.13L82.73 142.02L82.67 141.78L81.64 139.34L78.46 132.89L78.61 132.29L84.61 124.54L85.64 122.95L85.01 122.73ZM25.29 124.03L25.92 124.96L27.02 126.17L26.68 126.51L24.06 127.68L23.38 128.32L23.11 129.66L23.64 130.72L24.57 131.92L26.45 131.94L29.13 131.67L32.08 131.11L34.51 130.31L36.39 129.50L42.57 126.42L43.91 127.17L46.07 128.86L46.10 129.13L43.78 130.74L42.04 132.49L40.04 135.34L38.71 138.01L37.62 141.49L37.07 146.86L37.12 149.28L36.93 149.40L32.90 149.39L32.63 149.37L32.27 149.01L31.93 147.13L29.78 138.80L29.50 137.99L29.40 137.86L29.13 137.84L29.04 137.99L29.05 138.26L29.27 140.41L29.56 142.02L30.90 146.59L31.90 148.74L31.98 149.01L31.91 149.28L27.52 149.71L24.03 150.27L23.95 150.35L23.92 150.62L24.17 151.16L24.03 151.40L20.59 150.65L19.97 150.29L19.88 150.08L19.90 149.81L19.95 149.59L20.04 149.46L20.81 148.91L21.61 148.58L21.71 148.47L21.73 148.20L21.02 145.24L20.47 142.02L19.89 136.92L19.87 133.16L20.45 129.40L21.04 127.03L21.34 126.57L22.87 125.39ZM235.40 138.04L235.85 138.28L236.11 138.80L235.79 140.64L234.19 145.75L233.92 146.32L233.31 146.67L230.09 147.73L227.67 148.26L223.91 148.81L210.75 150.44L209.40 150.46L209.28 150.32L209.18 150.11L209.16 147.40L209.67 147.06L211.28 146.51L215.04 145.46L217.73 144.89L221.22 144.54L225.79 143.79L231.16 143.23L232.24 143.26L232.35 143.37L232.36 143.63L232.33 143.90L232.24 144.02L232.14 144.17L232.16 144.44L232.24 144.51L232.38 144.43L232.50 144.33L232.88 143.63L234.34 139.66L235.13 138.26L235.24 138.17ZM22.69 138.41L22.65 140.68L22.53 140.91L22.42 141.04L21.61 141.02L21.34 141.11L21.26 141.22L22.31 147.40L22.69 148.54L23.22 148.06L23.87 146.86L23.89 146.05ZM168.76 142.31L170.99 142.15L171.62 142.29L171.39 144.17L171.23 149.28L171.09 149.50L170.99 149.63L165.07 148.61L158.90 148.07L139.01 148.35L136.60 148.54L125.31 148.61L122.90 148.80L111.88 148.88L110.81 149.03L98.72 149.15L92.00 149.41L86.36 149.42L85.28 149.56L78.57 149.69L76.42 149.93L75.34 149.92L75.24 149.81L75.21 149.54L75.34 148.63L78.03 148.60L80.45 148.32L86.09 148.32L88.51 148.10L99.52 148.06L100.87 147.91L113.22 147.79L115.10 147.62L126.93 147.52L128.00 147.36L134.99 147.25L140.63 146.68L143.31 146.16L144.66 145.61L145.60 144.98L146.81 143.85L148.42 143.52L151.10 143.48L152.45 143.25L155.40 143.22L156.48 143.00L159.70 142.95L160.78 142.72L163.73 142.68L165.07 142.43ZM150.75 148.74L159.97 148.69L164.81 149.19L168.57 149.72L169.10 149.92L170.45 150.01L171.10 150.35L171.27 151.19L171.26 152.93L171.23 153.04L170.99 153.15L170.72 153.17L170.45 153.17L144.66 153.18L139.01 153.34L100.60 153.45L96.30 153.61L79.91 153.72L75.34 153.70L75.09 153.57L75.07 153.47L75.06 153.29L75.23 150.62L77.22 150.30L84.48 150.21L85.32 150.07L89.31 149.95L95.49 149.94L97.91 149.76L108.39 149.67L110.27 149.51L121.55 149.40L123.70 149.21L150.03 148.86ZM31.49 149.84L33.43 149.70L35.31 149.94L36.93 149.95L37.18 150.08L37.29 153.31L37.19 153.40L36.93 153.42L34.24 153.37L30.48 153.11L28.60 152.83L25.96 152.01L25.13 151.55L24.43 150.89L24.49 150.62L24.57 150.53L24.84 150.49Z"/>
+        <use href="#m4WheelDef" transform="translate(56.13,145.11) scale(0.8507)"/>
+        <use href="#m4WheelDef" transform="translate(190.06,145.11) scale(0.8553)"/>
+        <rect x="34" y="167.4" width="188" height="1.8" rx="0.9" fill="url(#m4PlinthGrad)"/>
+      </g>
+      <g id="m4BadgeGroup">
+        <rect width="256" height="256" rx="56" fill="url(#m4PodBg)"/>
+        <use href="#m4CarGroup"/>
+      </g>
+    </defs>
+  </svg>
   <header class="appHeader"><div class="wrap top">
-    <div class="brand" id="wordmark">车模助手</div>
+    <div class="brand" id="wordmark"><svg class="brandEmblem" viewBox="0 0 256 256" aria-hidden="true"><use href="#m4BadgeGroup"/></svg><span>车模助手</span><small class="brandTag">M4</small></div>
     <button class="textButton" id="goHome" hidden><span aria-hidden="true">‹</span> 主页</button>
-    <h1 id="routeTitle" hidden></h1>
+    <div class="routeHeading" id="routeHeadBox" hidden><svg class="routeEmblem" viewBox="0 0 256 256" aria-hidden="true"><use href="#m4BadgeGroup"/></svg><h1 id="routeTitle"></h1></div>
     <div class="topActions" id="homeActions">
       <button class="iconButton" id="showcasePicker" aria-label="车模图库"><i data-icon="gallery"></i></button>
       <button class="iconButton" id="themes" aria-label="更换主题"><i data-icon="palette"></i></button>
@@ -32,45 +64,63 @@
     <p class="notice" id="startup" role="status" hidden></p>
     <section id="home" aria-label="主页">
       <div id="updateBanner" class="updateBanner" hidden><div><strong id="updateTitle">发现新版本</strong><small id="updateSummary"></small></div><button class="primary" data-apply-update>立即更新</button></div>
-      <article class="homeOverview">
-        <button class="homeShowcase" id="homeShowcaseBtn" aria-label="切换主页车模展示">
-          <img id="homeShowcaseImg" src="./m4.webp" alt="BMW M4 车模" width="720" height="360">
-          <span class="homeShowcaseMeta"><b id="homeShowcaseName">BMW M4</b><small id="homeShowcaseBrand">宝马 · 换车 ›</small></span>
-        </button>
+      <article class="homeOverview obsidianPod">
+        <div class="podMeta">
+          <span class="podEyebrow">BMW M4 G82 · STUDIO</span>
+          <span class="podLive" id="podBadgeText">本机离线双账</span>
+        </div>
+        <div class="m4HeroStage" aria-hidden="true">
+          <svg class="m4Panorama" viewBox="16 89 224 83"><use href="#m4CarGroup"/></svg>
+        </div>
         <dl class="homeMetrics">
           <div><div class="line"><dt>本月总净利</dt><button class="iconButton" id="hideFinance" aria-label="隐藏金额"><i data-icon="eye"></i></button></div><dd id="monthProfit">¥0.00</dd></div>
+          <div><dt>本月成交</dt><dd id="homeMonthCount">0 笔</dd></div>
           <div><dt>待交付定制</dt><dd id="homeWaiting">0 台</dd></div>
         </dl>
       </article>
       <nav class="business" aria-label="选择业务">
-        <button class="homeTile" data-area="direct"><i data-icon="car"></i><b>直售车</b><span>按成本定价 · 按卖价查利润</span></button>
-        <button class="homeTile" data-area="custom"><i data-icon="wrench"></i><b>定制车</b><span>改装报价 · 核算整单利润</span></button>
-        <button class="homeTile" data-area="ledger"><i data-icon="calc"></i><b>记账本</b><span>直售收支 · 定制排单</span></button>
+        <button class="homeTile" data-area="direct"><i data-icon="car"></i><b>直售车</b><span>按成本反推定价 · 买家砍价秒查净利</span><em class="tileTags"><small>多档反推</small><small>砍价试算</small></em></button>
+        <button class="homeTile" data-area="custom"><i data-icon="wrench"></i><b>定制车</b><span>双轨规格选配 · 整单核算与对客报价单</span><em class="tileTags"><small>8项选配</small><small>客户报价单</small></em></button>
+        <button class="homeTile" data-area="ledger"><i data-icon="calc"></i><b>记账本</b><span>直售与定制独立双表 · 排单追踪与导出</span><em class="tileTags"><small>独立双表</small><small id="homeMakeTag">排单管理</small></em></button>
       </nav>
       <p class="caption homeStatus" id="linkHealth" role="status"></p>
     </section>
     <section id="chooser" aria-label="选择功能" hidden>
-        <section class="homeGroup" id="directTools" hidden><h2>直售车要怎么算？</h2><div class="homeGrid">
-          <button class="homeTile" data-route="direct-price"><i data-icon="tag"></i><b>按档位定卖价</b><span>由成本反推建议价</span></button>
-          <button class="homeTile" data-route="direct-profit"><i data-icon="chart"></i><b>输卖价查利润</b><span>计算砍价后的净利</span></button>
-        </div></section>
-        <section class="homeGroup" id="customTools" hidden><h2>定制车要怎么算？</h2><div class="homeGrid">
-          <button class="homeTile" data-route="custom-price"><i data-icon="wrench"></i><b>报价与定卖价</b><span>列出改装项目与对客单价</span></button>
-          <button class="homeTile" data-route="custom-profit"><i data-icon="chart"></i><b>输卖价查利润</b><span>核算整单实际盈亏</span></button>
-        </div></section>
-        <section class="homeGroup" id="ledgerTools" hidden><h2>选择要查看的账本</h2><div class="homeGrid">
-          <button class="homeTile" data-route="direct-ledger"><i data-icon="car"></i><b>直售车记账本</b><span>收支与交易</span></button>
-          <button class="homeTile" data-route="custom-ledger"><i data-icon="wrench"></i><b>定制车记账本</b><span>排单与交付</span></button>
-        </div></section>
+      <article class="chooserBanner obsidianPod">
+        <div class="chooserCopy">
+          <span class="podEyebrow" id="chooserEyebrow">DIRECT SALE</span>
+          <h2 id="chooserTitle">直售车工作台</h2>
+          <p id="chooserStats">按成本反推多档建议价，或输入买家出价核算实得净利</p>
+        </div>
+        <svg class="m4SideGraphic" viewBox="16 89 224 83" aria-hidden="true"><use href="#m4CarGroup"/></svg>
+      </article>
+      <section class="homeGroup" id="directTools" hidden><h2 class="srHeading">直售车要怎么算？</h2><div class="homeGrid">
+        <button class="homeTile bentoTile" data-route="direct-price"><i data-icon="tag"></i><b><q class="stepNum">01</q>按档位定卖价</b><span>录入进货成本与平台费率，自动生成多档利润建议卖价与保本底线</span><em class="tileTags"><small>利润档位反推</small><small>保本线护航</small></em></button>
+        <button class="homeTile bentoTile" data-route="direct-profit"><i data-icon="chart"></i><b><q class="stepNum">02</q>输卖价查利润</b><span>输入买家砍价或拟定售价，实时扣除运费与服务费算出净赚金额</span><em class="tileTags"><small>抹零/砍价快调</small><small>亏本红字预警</small></em></button>
+      </div></section>
+      <section class="homeGroup" id="customTools" hidden><h2 class="srHeading">定制车要怎么算？</h2><div class="homeGrid">
+        <button class="homeTile bentoTile" data-route="custom-price"><i data-icon="wrench"></i><b><q class="stepNum">01</q>报价与定卖价</b><span>点选车漆、轮毂、内饰等改装规格，双轨汇总对客报价并生成客户报价单</span><em class="tileTags"><small>双轨规格联动</small><small>对外报价单</small></em></button>
+        <button class="homeTile bentoTile" data-route="custom-profit"><i data-icon="chart"></i><b><q class="stepNum">02</q>输卖价查利润</b><span>输入谈妥的整单成交总价与改装成本，精准核算本单定制真实盈亏</span><em class="tileTags"><small>整单净利核算</small><small>一键转入排单</small></em></button>
+      </div></section>
+      <section class="homeGroup" id="ledgerTools" hidden><h2 class="srHeading">选择要查看的账本</h2><div class="homeGrid">
+        <button class="homeTile bentoTile" data-route="direct-ledger"><i data-icon="car"></i><b><q class="stepNum">01</q>直售车记账本</b><span>专属记录日常直售车收支明细、平台扣费与净利汇总，导出干净直售表格</span><em class="tileTags"><small id="chooserDirectCount">独立直售表</small><small>CSV 导出</small></em></button>
+        <button class="homeTile bentoTile" data-route="custom-ledger"><i data-icon="wrench"></i><b><q class="stepNum">02</q>定制车记账本</b><span>管理改装定制单制作中/已交付状态、客户定金备注与全套改装明细</span><em class="tileTags"><small id="chooserCustomCount">排单追踪</small><small>一键完结交付</small></em></button>
+      </div></section>
+      <section class="card chooserFooter" id="chooserExtra"></section>
     </section>
     <section id="pricing" hidden>
       <nav id="steps" aria-label="核算步骤"></nav>
-      <article class="hero" id="hero">
-        <div class="heroCopy">
-          <h1 id="quoteTitle">直售车</h1>
-          <p class="eyebrow" id="priceLabel">建议售价</p>
-          <strong class="heroPrice" id="quote">—</strong>
-          <button class="textButton" id="explain" disabled><i data-icon="info"></i>费用明细</button>
+      <article class="hero obsidianPod" id="hero">
+        <div class="heroMain">
+          <div class="heroCopy">
+            <h1 id="quoteTitle">直售车</h1>
+            <p class="eyebrow" id="priceLabel">建议售价</p>
+            <strong class="heroPrice" id="quote">—</strong>
+            <button class="textButton podAction" id="explain" disabled><i data-icon="info"></i>费用明细</button>
+          </div>
+          <div class="heroArtBox" aria-hidden="true">
+            <svg class="m4SideGraphic" viewBox="16 89 224 83"><use href="#m4CarGroup"/></svg>
+          </div>
         </div>
         <dl class="heroStats">
           <div><dt id="earnLabel">净利润</dt><dd id="earn">—</dd></div>
@@ -125,9 +175,13 @@
           <p id="costError" class="notice" role="status" hidden></p>
         </section>
         <section class="card stack" id="plans">
-          <div class="line"><h2>利润档位</h2><button class="textButton" id="adjust">设置档位</button></div>
+          <div class="line"><h2>利润档位方案</h2><button class="textButton" id="adjust">设置档位</button></div>
           <div class="choiceHead"><span>档位</span><span>建议售价</span><span>净利润</span></div>
           <div class="choices" aria-label="售价档位"></div>
+        </section>
+        <section class="card stack" id="tierReceiptCard" hidden>
+          <h2>费用构成核对单</h2>
+          <dl id="tierBreakdown" class="detailList"></dl>
         </section>
         <section class="card stack" id="saleActions">
           <button id="useQuote" class="primary"><i data-icon="pen"></i><span>带入记账</span></button>
@@ -137,16 +191,17 @@
       </div>
     </section>
     <section id="history" hidden>
-      <button id="switchLedger" class="textButton">‹ 选择账本</button>
-      <div class="card ledgerSummary">
-        <div class="line"><h2 id="sumLabel">本月净利润</h2><div class="seg" id="period"><button data-period="day">今天</button><button data-period="month">本月</button><button data-period="all">全部</button></div></div>
-        <div class="line ledgerAmount">
+      <button id="switchLedger" class="textButton">‹ 切换账本</button>
+      <div class="card ledgerSummary obsidianPod">
+        <div class="line"><h2 id="sumLabel">本月净利润</h2><div class="seg podSeg" id="period"><button data-period="day">今天</button><button data-period="month">本月</button><button data-period="all">全部</button></div></div>
+        <div class="ledgerHeroMid">
           <strong class="heroPrice" id="totalProfit">¥0.00</strong>
+          <svg class="m4SideGraphic" viewBox="16 89 224 83" aria-hidden="true"><use href="#m4CarGroup"/></svg>
         </div>
         <dl class="heroStats">
           <div><dt>成交金额</dt><dd id="sales"></dd></div><div><dt>总支出</dt><dd id="spent"></dd></div><div><dt>成交笔数</dt><dd id="count"></dd></div><div id="waitingMetric" hidden><dt>待交付</dt><dd id="waitingCount"></dd></div>
         </dl>
-        <div class="line syncLine"><span id="syncText" role="status">读取本机账本…</span><button class="textButton" id="syncNow">同步</button></div>
+        <div class="line syncLine"><span id="syncText" role="status">读取本机账本…</span><button class="textButton podAction" id="syncNow">同步</button></div>
         <div id="conflicts" class="stack" hidden></div>
       </div>
       <section class="card stack">

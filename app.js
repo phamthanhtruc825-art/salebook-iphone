@@ -384,6 +384,18 @@ function titleParts(entry) {
   const tail=entry.title.match(/\s*(?:[·|]\s*)?(1:(?:64|43|24|18))$/);
   return {name:tail?entry.title.slice(0,tail.index).trim():entry.title,scale:entry.scale || tail?.[1] || ''};
 }
+const SVG_NS='http://www.w3.org/2000/svg';
+function m4Svg(kind,cls){
+  const badge=kind==='m4-badge';
+  const svg=document.createElementNS(SVG_NS,'svg');
+  svg.setAttribute('viewBox',badge?'0 0 256 256':'16 89 224 83');
+  svg.setAttribute('aria-hidden','true');
+  if(cls)svg.setAttribute('class',cls);
+  const use=document.createElementNS(SVG_NS,'use');
+  use.setAttribute('href',badge?'#m4BadgeGroup':'#m4CarGroup');
+  svg.append(use);
+  return svg;
+}
 let currentArt;
 const allArt=()=>[...catalogue,...(state?.photos ?? []).map(photo=>({...photo,group:'我的照片'}))];
 function setArt(id,persist=true) {
@@ -393,13 +405,6 @@ function setArt(id,persist=true) {
   const image=$('showcaseImage');
   if(image.getAttribute('src')!==item.src)image.src=item.src;
   image.alt=item.label+' 车模';
-  const homeImg=$('homeShowcaseImg');
-  if(homeImg){
-    if(homeImg.getAttribute('src')!==item.src)homeImg.src=item.src;
-    homeImg.alt=item.label+' 车模';
-    text('homeShowcaseName',item.label);
-    text('homeShowcaseBrand',item.group+' · 换车 ›');
-  }
   for(const button of $('artChoices').querySelectorAll('[data-art-id]'))
     button.setAttribute('aria-pressed',String(button.dataset.artId===currentArt));
   text('showcaseBrand',item.group);
@@ -445,7 +450,6 @@ function openGallery(){
   openDialog($('gallery'));
 }
 $('showcasePicker').onclick=openGallery;
-if($('homeShowcaseBtn'))$('homeShowcaseBtn').onclick=openGallery;
 $('artPrev').onclick=()=>cycleArt(-1);
 $('artNext').onclick=()=>cycleArt(1);
 let swipeX=0,swipeY=0;
@@ -463,13 +467,73 @@ $('photoFile').onchange=async event=>{
   }catch(error){message('photoStatus',error.message);}
 };
 function renderHome(){
-  const profit=totals(book.entries.filter(row=>row.date.slice(0,7)===dayOf().slice(0,7))).profit;
+  const monthRows=book.entries.filter(row=>row.date.slice(0,7)===dayOf().slice(0,7));
+  const profit=totals(monthRows).profit;
+  const waiting=book.entries.filter(row=>row.kind==='custom' && row.status==='making').length;
   const hidden=readPreference('salebook.hide-finance')==='true';
   text('monthProfit',hidden?'••••':amount(profit));
   $('monthProfit').classList.toggle('loss',!hidden && profit<0);
-  text('homeWaiting',book.entries.filter(row=>row.kind==='custom' && row.status==='making').length+' 台');
+  text('homeMonthCount',monthRows.length+' 笔');
+  text('homeWaiting',waiting+' 台');
+  text('homeMakeTag',waiting?waiting+' 台待交付':'排单管理');
   $('hideFinance').setAttribute('aria-pressed',String(hidden));
   $('hideFinance').setAttribute('aria-label',hidden?'显示金额':'隐藏金额');
+}
+function renderChooser(area){
+  const hidden=readPreference('salebook.hide-finance')==='true';
+  const directRows=book.entries.filter(row=>row.kind==='normal');
+  const customRows=book.entries.filter(row=>row.kind==='custom');
+  const waiting=customRows.filter(row=>row.status==='making').length;
+  text('chooserDirectCount','直售 '+directRows.length+' 笔');
+  text('chooserCustomCount',waiting?waiting+' 台待交付':'定制 '+customRows.length+' 笔');
+  const meta={
+    direct:['DIRECT · M4 STUDIO','直售车工作台',directRows.length?'已记直售 '+directRows.length+' 笔 · 累计净利 '+(hidden?'••••':amount(totals(directRows).profit)):'按成本反推多档建议价，或输入买家砍价秒查实得净利'],
+    custom:['CUSTOM · M4 STUDIO','定制车工坊',customRows.length?'排单待交付 '+waiting+' 台 · 已记定制 '+customRows.length+' 单':'双轨点选改装规格，同步核算内部成本并生成对客报价单'],
+    ledger:['LEDGER · M4 STUDIO','独立双账本',book.entries.length?'本机共 '+book.entries.length+' 笔交易 · 直售 '+directRows.length+' / 定制 '+customRows.length:'直售车与定制车独立分表，支持排单追踪与 CSV 导出']
+  }[area] ?? ['M4 STUDIO','功能选择','选择下方工作模式开始核算'];
+  text('chooserEyebrow',meta[0]);
+  text('chooserTitle',meta[1]);
+  text('chooserStats',meta[2]);
+  const host=$('chooserExtra');
+  const pool=(area==='direct'?directRows:area==='custom'?customRows:book.entries)
+    .slice().sort((a,b)=>b.date.localeCompare(a.date)||b.time-a.time).slice(0,3);
+  const head=mk('div',null,'line chooserFootHead');
+  if(pool.length){
+    head.append(mk('h3',area==='ledger'?'最近入账记录':'最近成交参考'));
+    const jump=mk('button',area==='ledger'?'记一笔':area==='custom'?'打开定制账本':'打开直售账本','textButton');
+    jump.onclick=()=>area==='ledger'?openEntry():navigate(area+'-ledger');
+    head.append(jump);
+    const list=mk('div',null,'chooserRecentList');
+    for(const row of pool){
+      const btn=mk('button',null,'chooserRecentItem');
+      const thumb=mk('span',null,'vehicleThumb');
+      thumb.append(m4Svg('m4-badge'));
+      const model=queryEntry(row),calc=settle(row,row.price);
+      const info=mk('div',null,'rowIdentity');
+      const title=[model.brand,model.title].filter(Boolean).join(' · ') || '未命名车模';
+      info.append(mk('strong',title),mk('small',[row.date,row.platform,row.kind==='custom'?(STATUS[row.status] ?? '已交付'):model.scale].filter(Boolean).join(' · ')));
+      const fig=mk('div',null,'rowFigures');
+      fig.append(mk('strong',hidden?'••••':gain(calc.profit),!hidden && calc.profit<0?'loss':null),mk('small','成交 '+(hidden?'••••':amount(row.price))));
+      btn.append(thumb,info,fig);
+      btn.onclick=()=>{navigate(pathsFor(row.kind)+'-ledger');openEntry(row);};
+      list.append(btn);
+    }
+    host.replaceChildren(head,list);
+  }else{
+    head.append(mk('h3','标准三步工作流'),mk('span','本机离线秒算','caption'));
+    const steps=mk('div',null,'workflowStrip');
+    const guides=area==='custom'
+      ?[['01','录入底车','记忆品牌车型与底车成本'],['02','双轨选配','成本与对客报价独立联动'],['03','报价落账','导出客户报价单或转排单']]
+      :area==='ledger'
+      ?[['01','双表分治','直售与定制账目互不混杂'],['02','状态追踪','定制制作中一键标记交付'],['03','备份无忧','支持 CSV 表格与整包迁移']]
+      :[['01','录入车模','自动记忆常卖品牌与底价'],['02','匹配费率','内置闲鱼淘宝抖音快捷费率'],['03','多档核价','一眼看清保本线与各档净利']];
+    for(const [num,title,desc] of guides){
+      const cell=mk('div',null,'workflowCell');
+      cell.append(mk('q',num,'stepNum'),mk('strong',title),mk('small',desc));
+      steps.append(cell);
+    }
+    host.replaceChildren(head,steps);
+  }
 }
 $('hideFinance').onclick=()=>{
   storePreference('salebook.hide-finance',String(readPreference('salebook.hide-finance')!=='true'));
@@ -637,6 +701,8 @@ function updateQuote() {
     : profitPage?'填好成本与售价后计算净利润':'请选择可用的利润档位。';
   $('profitBreakdown').replaceChildren(...(profitPage && result?breakdown(order,result):[]));
   $('profitBreakdown').hidden=!profitPage || !result;
+  $('tierBreakdown').replaceChildren(...(!profitPage && result && order?breakdown(order,result):[]));
+  $('tierReceiptCard').hidden=profitPage || !result || !order;
   message('costError',mode==='manual' && quoteInput && manual==null
     ? '请输入有效售价，最多两位小数。'
     : order ? !profitPage && tiers.some(row=>!row)?'部分档位超出可报价金额范围。':''
@@ -821,13 +887,8 @@ function renderBook() {
   active.replaceChildren(...rows.map(row=>{
     const item=mk('article',null,'ledgerRow'),button=mk('button',null,'ledgerOpen');
     const calculation=settle(row,row.price),model=queryEntry(row);
-    const art=modelArt(model.title);
-    const image=mk(art?'img':'span',null,'vehicleThumb');
-    if(art){image.src=art.src;image.alt='';image.loading='lazy';}
-    else{
-      const icon=mk('i');icon.dataset.icon='car';
-      image.append(icon);paint(image);
-    }
+    const image=mk('span',null,'vehicleThumb');
+    image.append(m4Svg('m4-badge'));
     const identity=mk('div',null,'rowIdentity');
     const name=[model.brand,model.title].filter(Boolean).join(' · ') || '未命名车模';
     identity.append(mk('strong',name),mk('small',[model.color,model.scale,row.platform].filter(Boolean).join(' · ')));
@@ -902,7 +963,7 @@ function showPage(key) {
   $('delivery').hidden=!onResult;
   $('pricing').classList.toggle('profitPage',profitPage);
   $('wordmark').hidden=$('homeActions').hidden=!home;
-  $('goHome').hidden=$('routeTitle').hidden=$('routeActions').hidden=home;
+  $('goHome').hidden=$('routeHeadBox').hidden=$('routeTitle').hidden=$('routeActions').hidden=home;
   $('clear').hidden=!calculator || onResult;
   $('revise').hidden=!onResult;
   $('newSale').hidden=!ledger;
@@ -912,7 +973,8 @@ function showPage(key) {
   document.title=home?'车模助手':heading+' · 车模助手';
   if(home){renderHome();}
   else if(chooser){
-    for(const group of $('chooser').children)group.hidden=group.id!==name+'Tools';
+    for(const group of $('chooser').querySelectorAll('.homeGroup'))group.hidden=group.id!==name+'Tools';
+    renderChooser(name);
   }
   else if(ledger){
     ledgerKind=next.ledger;
@@ -927,6 +989,7 @@ function showPage(key) {
     kind=page;
     text('checkHeading',profitPage?'费用与净利':kind==='custom'?'对客报价':'核算结果');
     text('inputPriceLabel',kind==='custom'?'客户成交总卖价':'卖价 / 买家出价');
+    $('checkPrice').hidden=!profitPage && kind==='normal';
     $('quickInputs').hidden=!profitPage;
     $('manualField').hidden=$('bargaining').hidden=!profitPage;
     $('plans').hidden=profitPage;
@@ -1258,6 +1321,7 @@ function adopt(next) {
   if(!state.lan)text('syncText','已保存到本机');
   if(initialRead || !currentArt || !allArt().some(item=>item.id===currentArt))setArt(readPreference('salebook.art'),false);
   updateQuote();renderBook();renderHome();
+  if(page==='chooser' && route)renderChooser(route.split('/')[0]);
   renderConflicts();
 }
 function renderConflicts() {
