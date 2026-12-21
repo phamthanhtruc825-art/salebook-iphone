@@ -1,90 +1,127 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="车模助手">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="车模助手 · BMW M4">
   <defs>
-    <linearGradient id="graphite" x1="0" y1="0" x2=".36" y2="1">
-      <stop stop-color="#303030"/>
-      <stop offset=".6" stop-color="#141414"/>
-      <stop offset="1" stop-color="#080808"/>
+    <linearGradient id="bg" x1="0.18" y1="0" x2="0.82" y2="1">
+      <stop offset="0%" stop-color="#242428"/>
+      <stop offset="48%" stop-color="#141417"/>
+      <stop offset="100%" stop-color="#08080A"/>
     </linearGradient>
-    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="0">
-      <stop stop-color="#fff"/>
-      <stop offset=".49" stop-color="#d6d6d6"/>
-      <stop offset=".5" stop-color="#bababa"/>
-      <stop offset="1" stop-color="#fff"/>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="0.18">
+      <stop offset="0%" stop-color="#F3F3F6"/>
+      <stop offset="46%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E4E4EA"/>
     </linearGradient>
-    <g id="wheel">
-      <circle r="21.8" fill="#101010"/>
-      <circle r="14.8" fill="none" stroke="#FFFFFF" stroke-width="4.6"/>
-      <g stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" opacity="0.86">
-        <line x1="0" y1="-4.5" x2="0" y2="-12.8"/>
-        <line x1="4.28" y1="-1.39" x2="12.17" y2="-3.96"/>
-        <line x1="2.65" y1="3.64" x2="7.52" y2="10.36"/>
-        <line x1="-2.65" y1="3.64" x2="-7.52" y2="10.36"/>
-        <line x1="-4.28" y1="-1.39" x2="-12.17" y2="-3.96"/>
+    <linearGradient id="plinth" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="18%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.56"/>
+      <stop offset="82%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- BMW M4 Forged Twin-Spoke (826M-inspired minimalist Y-spoke) Wheel -->
+    <g id="m4wheel">
+      <circle r="18" fill="#0F0F12"/>
+      <circle r="15.4" fill="none" stroke="#FFFFFF" stroke-width="3.2"/>
+      <g stroke="#FFFFFF" stroke-width="1.45" stroke-linecap="round" opacity="0.9">
+        <!-- 5 Twin V/Y Spokes -->
+        <line x1="-1.1" y1="-4.3" x2="-2.6" y2="-13.4"/>
+        <line x1="1.1" y1="-4.3" x2="2.6" y2="-13.4"/>
+
+        <line x1="4.4" y1="-0.3" x2="13.5" y2="-1.6"/>
+        <line x1="3.7" y1="-2.4" x2="12.0" y2="-6.5"/>
+
+        <line x1="3.5" y1="2.7" x2="10.0" y2="9.2"/>
+        <line x1="1.6" y1="4.1" x2="5.7" y2="12.4"/>
+
+        <line x1="-1.6" y1="4.1" x2="-5.7" y2="12.4"/>
+        <line x1="-3.5" y1="2.7" x2="-10.0" y2="9.2"/>
+
+        <line x1="-3.7" y1="-2.4" x2="-12.0" y2="-6.5"/>
+        <line x1="-4.4" y1="-0.3" x2="-13.5" y2="-1.6"/>
       </g>
-      <circle r="4" fill="#FFFFFF"/>
-      <circle r="1.5" fill="#101010"/>
+      <circle r="4.1" fill="#FFFFFF"/>
+      <circle r="1.6" fill="#0F0F12"/>
     </g>
   </defs>
 
-  <rect width="256" height="256" rx="56" fill="url(#graphite)"/>
+  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
 
-  <!-- Low-slung GT Sports Coupe (sill tucked 4.5px below wheel centerline for authentic coupe stance) -->
-  <g transform="translate(0, -19)">
-    <path fill="#fff" fill-rule="evenodd" d="
-      M 27 150
-      L 30.5 147.2
-      L 30.5 137.5
-      C 30.3 131.2, 32.5 127, 38.5 124.8
-      C 54.5 119.8, 74.5 116.8, 95.5 114.8
-      C 111.5 101.8, 126.5 93.8, 147.5 93.8
-      C 170.5 93.8, 189 102.2, 205.5 112.2
-      L 218.5 112.2
-      L 224.2 108.6
-      C 225.8 107.7, 226.8 109, 225.8 111.1
-      L 223.8 115
-      C 225.8 117.8, 226.5 123.5, 225.8 132
-      C 225.2 139.2, 221.8 144.8, 215.5 147.8
-      L 206 150
-      A 22.4 22.4 0 0 0 162.1 150
-      L 94.9 150
-      A 22.4 22.4 0 0 0 51.1 150
-      L 28.8 150.8
-      C 27.3 150.8, 26.6 150.4, 27 150
+  <!-- Authentic G82 BMW M4 Coupe Side Silhouette (Shark nose, M fender gill, shark-fin antenna, Hofmeister kink, carbon ducktail) -->
+  <g transform="translate(0, -4)">
+    <path fill="url(#body)" fill-rule="evenodd" d="
+      M 23.5 149.8
+      L 27.8 147.8
+      L 27.4 134.5
+      C 27.2 128.5, 29.2 125.2, 34.8 123.5
+      C 52 118.4, 74 115.6, 95 113.8
+      C 111.5 100.5, 127.5 92.2, 149 92.2
+      C 156 92.2, 162.5 92.8, 168.5 93.8
+      L 172.2 89.6
+      C 173 88.8, 174 89.3, 173.8 90.6
+      L 173.2 94.8
+      C 186.5 97.8, 198.5 104, 210 111.5
+      L 221.5 111.2
+      L 227.5 107.2
+      C 229 106.2, 230.2 107.5, 229 109.8
+      L 226.6 114.2
+      C 228.8 117, 229.6 122.8, 228.8 131.5
+      C 228.2 138.2, 225.2 143.5, 219.5 146.5
+      L 208 149.8
+      A 23.2 23.2 0 0 0 162.2 149.8
+      L 96.8 149.8
+      A 23.2 23.2 0 0 0 51 149.8
+      L 25.2 150.8
+      C 23.6 150.8, 22.8 150.3, 23.5 149.8
       Z
 
-      M 105.5 114.4
-      C 117.5 104.5, 130.5 99.5, 147 99.5
-      L 151.8 99.5
-      L 147.8 114.4
+      M 105.5 113.5
+      C 118 103.5, 131.5 98, 148.5 98
+      L 153.5 98
+      L 149.2 113.5
       Z
 
-      M 154.2 114.4
-      L 158 99.9
-      C 171 101.2, 183.2 106.2, 194 112.6
-      L 190.5 114.4
+      M 155.8 113.5
+      L 159.8 98.4
+      C 173.5 99.8, 186 105, 197.2 111.8
+      L 193 114.2
+      L 155.8 113.5
       Z
 
-      M 34 130.6
-      L 47 128
-      L 45.6 131.4
-      L 33.6 132.8
+      M 30.8 129.2
+      L 45.2 126.4
+      L 43.6 130
+      L 30.5 131.6
       Z
 
-      M 213.5 120
-      L 225.4 119
-      L 225.6 122
-      L 215 122.6
+      M 30.5 139.5
+      L 41.5 138.8
+      L 39.5 146.2
+      L 30.5 146.2
       Z
 
-      M 101.5 143.2
-      L 155.5 143.2
-      L 154.5 145
-      L 102.5 145
+      M 98.5 126.2
+      L 109.5 125.5
+      L 107.2 128.6
+      L 97.5 128.8
+      Z
+
+      M 215.5 119.2
+      L 228.4 118
+      L 228.6 121.2
+      L 217.2 121.8
+      Z
+
+      M 102 143.5
+      L 157 143.5
+      L 156 145.4
+      L 103 145.4
       Z
     "/>
 
-    <use href="#wheel" x="73" y="145.5"/>
-    <use href="#wheel" x="184.1" y="145.5"/>
+    <use href="#m4wheel" x="73.9" y="145.5"/>
+    <use href="#m4wheel" x="185.1" y="145.5"/>
+
+    <!-- Minimalist Collector Plinth Horizon -->
+    <rect x="38" y="173" width="180" height="2" rx="1" fill="url(#plinth)"/>
   </g>
-  <path fill="url(#paper)" d="M38 160 Q81 151 123 167 L123 186 Q82 169 38 178Z M218 160 Q175 151 133 167 L133 186 Q174 169 218 178Z"/>
 </svg>

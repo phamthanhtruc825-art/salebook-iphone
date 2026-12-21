@@ -1,1 +1,1 @@
-export const current={"version":"4.0.3","sequence":3,"summary":"同步车模助手各页徽标、主屏幕图标和启动标识，刷新离线图标缓存"};
+export const current={"version":"4.0.4","sequence":4,"summary":"启用 BMW M4 图标。更新保留本机账本、照片、词库和设置"};
