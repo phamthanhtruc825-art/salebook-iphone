@@ -393,6 +393,13 @@ function setArt(id,persist=true) {
   const image=$('showcaseImage');
   if(image.getAttribute('src')!==item.src)image.src=item.src;
   image.alt=item.label+' 车模';
+  const homeImg=$('homeShowcaseImg');
+  if(homeImg){
+    if(homeImg.getAttribute('src')!==item.src)homeImg.src=item.src;
+    homeImg.alt=item.label+' 车模';
+    text('homeShowcaseName',item.label);
+    text('homeShowcaseBrand',item.group+' · 换车 ›');
+  }
   for(const button of $('artChoices').querySelectorAll('[data-art-id]'))
     button.setAttribute('aria-pressed',String(button.dataset.artId===currentArt));
   text('showcaseBrand',item.group);
@@ -438,6 +445,7 @@ function openGallery(){
   openDialog($('gallery'));
 }
 $('showcasePicker').onclick=openGallery;
+if($('homeShowcaseBtn'))$('homeShowcaseBtn').onclick=openGallery;
 $('artPrev').onclick=()=>cycleArt(-1);
 $('artNext').onclick=()=>cycleArt(1);
 let swipeX=0,swipeY=0;

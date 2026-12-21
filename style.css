@@ -277,6 +277,11 @@ main { padding: 23px 0 calc(42px + env(safe-area-inset-bottom)); }
 .showCaption strong { display: block; font-weight: 720; font-size: 21px; overflow-wrap: anywhere; letter-spacing: -.03em; }
 .showControls { display: flex; gap: 6px; }
 .showControls button { font-size: 24px; line-height: 1; }
+.homeShowcase { width: 100%; display: grid; gap: 6px; padding: 0 0 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; }
+.homeShowcase img { display: block; width: 100%; max-height: 150px; aspect-ratio: 2.2; object-fit: contain; -webkit-filter: grayscale(1) contrast(1.06); filter: grayscale(1) contrast(1.06); }
+.homeShowcaseMeta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; }
+.homeShowcaseMeta b { font-size: 15px; font-weight: 660; color: var(--ink); }
+.homeShowcaseMeta small { font-size: 12px; color: var(--muted); }
 .homeMetrics { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(76px,1fr); align-content: center; }
 .homeMetrics>div { display: flex; flex-direction: column; min-width: 0; gap: 4px; padding-right: 5px; }
 .homeMetrics>div+div { border-left: 1px solid var(--line); padding: 0 0 0 clamp(9px,3vw,44px); }

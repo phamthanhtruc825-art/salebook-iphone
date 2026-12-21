@@ -1,1 +1,1 @@
-export const current={"version":"4.0.6","sequence":6,"summary":"首页分三大板块，分步核算后独立查看结果。客户报价单逐项列出规格与价格，保留本机账本与设置。"};
+export const current={"version":"4.0.7","sequence":7,"summary":"恢复主页高清车模展柜展示（支持点击切换 16+ 车型与自有实拍图），保留高锐度 M4 图标与层层递进布局。"};
