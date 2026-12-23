@@ -1,8 +1,8 @@
 import {cash,amount,gain,margin,percent,decimal,PLATFORMS,PARTS,LEGACY_LABOR,SCALES,STATUS,MAX_TIERS,LIMIT,
   fresh,settingsOK,settle,suggest,dayOf,totals,ledgerCSV,isEntry,decode,publicItems,customerQuote,quoteText,activeTargets,quoteSum} from './pricing.js';
 import {preferences} from './operations.js';
-import {openStorage,subscribe,localBook,enqueue,resolveConflict,sync,uid,api,restoreBackup,setLAN,addPhoto,removePhoto,seedDesktop} from './offline.js';
-import {listRecovery,prepareRecovery,readRecovery,recoveryAvailable,requestPersistentStorage,saveRecovery} from './recovery.js';
+import {openStorage,subscribe,localBook,enqueue,resolveConflict,sync,uid,api,restoreBackup,setLAN,addPhoto,removePhoto,seedDesktop,
+  listRecovery,prepareRecovery,readRecovery,recoveryAvailable,requestPersistentStorage,saveRecovery} from './offline.js';
 import {readPreference,storePreference,shareFile,exportPreferences,importPreferences,flushPreferences,inNative,nativeCall} from './device.js';
 import {catalogue,themes,applyTheme,setTheme,resizePhoto} from './appearance.js';
 import {current} from './version-info.js';
@@ -12,7 +12,7 @@ import {RATE_PRESETS,SPEC,QUICK_TARGETS,QUICK_STEPS,createTiers} from './catalog
 import {attachVehicleMemory} from './vehicle-memory.js';
 import {attachCalendar} from './calendar.js';
 import {renderQuote,quoteImage} from './quote-card.js';
-import {IMPORT_FIELDS,parseImportFile,parseImportText,analyzeTable,buildImportPlan,sampleImportCSV} from './importer.js';
+import {IMPORT_FIELDS,parseImportFile,parseImportText,analyzeTable,buildImportPlan,sampleImportCSV} from './store.js';
 
 const $=id=>document.getElementById(id);
 const one=(root,name)=>root.querySelector('[name="'+name+'"]');
