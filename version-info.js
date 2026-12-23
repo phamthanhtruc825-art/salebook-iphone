@@ -1,1 +1,1 @@
-export const current={"version":"4.0.10","sequence":10,"summary":"新建定制车账目时，按对客报价自动汇总填入成交价。支持手动改价与一键重新汇总。"};
+export const current={"version":"4.0.11","sequence":11,"summary":"账本默认显示全部日期，新增本机自动恢复点、合并恢复与备份状态提示。"};

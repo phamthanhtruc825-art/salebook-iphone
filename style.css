@@ -226,6 +226,10 @@ svg { width: 20px; height: 20px; display: block; stroke-width: 1.7; }
 
 main { padding: 20px 0 calc(46px + env(safe-area-inset-bottom)); }
 #startup { margin-bottom: 12px; }
+#recoveryNotice { margin-bottom: 16px; }
+#recoveryPoint { max-width: 100%; }
+#recoveryPicker { flex-wrap: wrap; }
+#showAllEntries,#emptyRecovery { justify-self: center; }
 
 /* 第三层黑曜石旗舰座舱材质（主页 + 二级枢纽 + 核算英雄卡 + 账本总览统一搭载 M4 白色侧影） */
 .obsidianPod {

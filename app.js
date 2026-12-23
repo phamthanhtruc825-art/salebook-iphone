@@ -2,6 +2,7 @@ import {cash,amount,gain,margin,percent,decimal,PLATFORMS,PARTS,LEGACY_LABOR,SCA
   fresh,settingsOK,settle,suggest,dayOf,totals,ledgerCSV,isEntry,decode,publicItems,customerQuote,quoteText,activeTargets,quoteSum} from './pricing.js';
 import {preferences} from './operations.js';
 import {openStorage,subscribe,localBook,enqueue,resolveConflict,sync,uid,api,restoreBackup,setLAN,addPhoto,removePhoto,seedDesktop} from './offline.js';
+import {listRecovery,prepareRecovery,readRecovery,recoveryAvailable,requestPersistentStorage,saveRecovery} from './recovery.js';
 import {readPreference,storePreference,shareFile,exportPreferences,importPreferences,flushPreferences,inNative,nativeCall} from './device.js';
 import {catalogue,themes,applyTheme,setTheme,resizePhoto} from './appearance.js';
 import {current} from './version-info.js';
@@ -40,7 +41,7 @@ const routes={
 const pathsFor=type=>type==='normal'?'direct':'custom';
 const lanHost=document.querySelector('meta[name=salebook-lan]')?.content;
 let book=fresh(),state,kind='normal',page='home',route,result,pricedOrder;
-let ledgerKind='normal',orderStatus='all',platform='全部',period='month',selected=1,mode='tier',profitPage=false;
+let ledgerKind='normal',orderStatus='all',platform='全部',period='all',selected=1,mode='tier',profitPage=false;
 let pendingUpdate=false,storeOK=false,editing=null,displayedQuote,quotePNG,toastTimer,quoteSource;
 let entryUsesQuoteTotal=false;
 const modalFocus=new WeakMap();
@@ -923,6 +924,15 @@ function renderBook() {
   $('search').placeholder=custom?'搜索车型、品牌、颜色、客户或备注':'搜索车型、品牌或颜色';
   $('clearSearch').hidden=!$('search').value;
   $('empty').hidden=!!rows.length;
+  const ledgerCount=book.entries.filter(row=>row.kind===ledgerKind).length;
+  const otherCount=book.entries.length-ledgerCount;
+  let emptyText='当前入口还没有交易记录。';
+  if(!storeOK)emptyText=storageReadFailed?'本机账本暂时无法读取。':'正在读取本机账本。';
+  else if(ledgerCount)emptyText='当前筛选无结果，此账本共有 '+ledgerCount+' 笔记录。';
+  else if(otherCount)emptyText='此账本还没有交易，另一类账本有 '+otherCount+' 笔。';
+  text('ledgerEmptyText',emptyText);
+  $('showAllEntries').hidden=!ledgerCount;
+  $('emptyRecovery').hidden=book.entries.length>0 || (!storeOK && !storageReadFailed);
   $('csv').disabled=!rows.length;
   $('newSale').disabled=!storeOK;
   $('normalTable').hidden=custom || !rows.length;
@@ -973,6 +983,10 @@ function modelArt(title) {
 const ledgerFilters={};
 $('search').oninput=renderBook;
 $('clearSearch').onclick=()=>{$('search').value='';renderBook();$('search').focus();};
+$('showAllEntries').onclick=()=>{
+  period='all';orderStatus='all';platform='全部';$('search').value='';
+  renderBook();
+};
 document.querySelectorAll('[data-state]').forEach(btn=>btn.onclick=()=>{
   orderStatus=btn.dataset.state;
   if(orderStatus==='making')period='all';
@@ -1023,7 +1037,7 @@ function showPage(key) {
   else if(ledger){
     ledgerKind=next.ledger;
     const saved=ledgerFilters[ledgerKind];
-    period=saved?.period ?? 'month';
+    period=saved?.period ?? 'all';
     orderStatus=saved?.orderStatus ?? 'all';
     platform=saved?.platform ?? '全部';
     $('search').value=saved?.term ?? '';
@@ -1209,6 +1223,7 @@ function showSettings(panel) {
   $('optionsBody').querySelectorAll('[data-panel]').forEach(section=>section.hidden=section.dataset.panel!==panel);
   $('optionsFoot').hidden=panel==='backup' || panel==='general';
   $('optionsBody').scrollTop=0;
+  if(panel==='backup')void refreshRecovery();
 }
 document.querySelectorAll('[data-settings]').forEach(btn=>btn.onclick=()=>showSettings(btn.dataset.settings));
 
@@ -1292,6 +1307,50 @@ $('backup').onclick=async()=>{
   }catch(error){message('backupStatus',error.message);}
 };
 $('restore').onclick=()=>$('file').click();
+let recoveryPoints=[],storageReadFailed=false,recoveryError=false,recoveryLoad=0;
+async function refreshRecovery() {
+  const load=++recoveryLoad;
+  let points=[],readFailed=false;
+  try{if(recoveryAvailable())points=await listRecovery();}
+  catch{readFailed=true;}
+  if(load!==recoveryLoad)return;
+  recoveryPoints=points;
+  const latest=points[0];
+  const choose=$('recoveryPoint');
+  const selected=choose.value;
+  choose.replaceChildren(...points.map(point=>new Option(
+    new Date(point.time).toLocaleString('zh-CN',{hour12:false})+' · '+point.count+' 笔',point.id)));
+  if(points.some(point=>point.id===selected))choose.value=selected;
+  $('recoveryPicker').hidden=$('recoveryActions').hidden=!latest;
+  $('recoverLedger').disabled=!storeOK;
+  let status='记账后自动保留最近 7 份恢复点。';
+  if(latest)status='已保留 '+points.length+' 份恢复点，最近一份有 '+latest.count+' 笔。';
+  if(recoveryError)status+=' 最近一次自动备份未完成，请导出 JSON。';
+  if(readFailed || !recoveryAvailable())status='当前入口无法读取本机恢复点，请使用 JSON 文件备份。';
+  text('recoveryState',status);
+  $('recoveryNotice').hidden=!(latest && !book.entries.length && (storageReadFailed || !state?.initialized));
+  if(!$('recoveryNotice').hidden)text('recoveryNoticeText','当前账本未读到交易，找到一份包含 '+latest.count+' 笔记录的本机恢复点。');
+}
+$('emptyRecovery').onclick=$('openRecovery').onclick=()=>openOptions('backup');
+$('recoverLedger').onclick=async()=>{
+  try{
+    const saved=await readRecovery($('recoveryPoint').value);
+    const restoreSettings=!state?.initialized;
+    const detail='恢复点包含 '+saved.entries.length+' 笔交易。同编号保留当前记录。'+
+      (restoreSettings?'当前入口尚无账本，会一并恢复定价预设。':'');
+    if(!await confirmAction('合并恢复点？',detail))return;
+    const before=book.entries.length;
+    adopt(await restoreBackup(saved,[],restoreSettings));
+    message('backupStatus','已补回 '+(book.entries.length-before)+' 笔交易。');
+    await refreshRecovery();
+  }catch(error){message('backupStatus',error.message);}
+};
+$('exportRecovery').onclick=async()=>{
+  try{
+    const saved=await readRecovery($('recoveryPoint').value);
+    await shareFile('车模助手恢复点-'+dayOf()+'.json',JSON.stringify(saved),'application/json');
+  }catch(error){message('backupStatus',error.message);}
+};
 async function mergeBackupObject(raw,statusTarget='backupStatus'){
   const portable=raw?.format==='salebook-portable';
   if(portable && raw.version!==1)throw Error('备份版本不受支持');
@@ -1548,6 +1607,8 @@ function adopt(next) {
   const oldRate=book.rates[PLATFORMS.indexOf(estimate.dataset.platform)];
   state=next;
   book=next.book;
+  if(next.recoveryFailed)recoveryError=true;
+  if(book.entries.length)$('recoveryNotice').hidden=true;
   if(!estimate.rateSet && oldRate!==book.rates[PLATFORMS.indexOf(estimate.dataset.platform)])defaultsFor(estimate);
   $('lanEnabled').checked=state.lan;
   $('syncNow').hidden=!state.lan;
@@ -1610,15 +1671,31 @@ showPage(currentRoute());
 async function start() {
   try {
     await openStorage();
+    const first=await localBook();
     storeOK=true;
-    adopt(await localBook());
+    adopt(first);
     subscribe(async()=>{try{adopt(await localBook());}catch{}});
-    if(lanHost && !state.initialized){
+    if(recoveryAvailable()){
+      try{await saveRecovery(prepareRecovery(first.book));}
+      catch{recoveryError=true;}
+    }
+    await refreshRecovery();
+    if(lanHost && !state.initialized && !recoveryPoints.length){
       void api('book').then(remote=>seedDesktop(remote.book,remote.revision)).then(adopt).catch(()=>{});
     }
     void refresh();
     if(inNative)await nativeCall('bootReady',{sequence:current.sequence});
-  } catch {if(inNative)void nativeCall('bootFailed').catch(()=>{});message('startup','此浏览器无法使用本机存储，计算可用，交易暂不可保存。');}
+  } catch {
+    storeOK=false;
+    storageReadFailed=true;
+    if(inNative)void nativeCall('bootFailed').catch(()=>{});
+    message('startup','本机账本读取失败。仍可定价，也可去备份迁移中检查已有恢复点。');
+    renderBook();
+    await refreshRecovery();
+  }
+  void requestPersistentStorage().then(granted=>text('persistenceState',granted?
+    '系统已启用持久存储。':'系统未授予持久存储，请定期把备份存到“文件”。'))
+    .catch(()=>text('persistenceState','无法确认持久存储，请定期把备份存到“文件”。'));
   void startUpdates();
 }
 $('checkUpdates').onclick=()=>void checkUpdates(true);

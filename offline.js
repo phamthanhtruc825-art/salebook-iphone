@@ -2,6 +2,7 @@ import {fresh,validate} from './pricing.js';
 import {applyOperation,preferences,project,validOperation} from './operations.js';
 
 import {inNative,nativeCall} from './device.js';
+import {prepareRecovery,saveRecovery} from './recovery.js';
 
 const MAX_PHOTOS=12;
 const photoOK=photo=>photo && typeof photo.label==='string' && photo.label.length<=72 &&
@@ -69,9 +70,20 @@ export function subscribe(listener) {
   if (channel) channel.onmessage=listener;
 }
 async function notify(update) {
-  const state=await storage(update);
+  let previous;
+  const state=await storage(current=>{
+    previous=prepareRecovery(snapshot(current).book);
+    update(current);
+  });
+  const next=snapshot(state);
+  // A successful ledger write remains valid even if the secondary store is full.
+  const after=prepareRecovery(next.book);
+  if(previous?.json!==after?.json){
+    try{await saveRecovery(previous,after);}
+    catch{next.recoveryFailed=true;}
+  }
   channel?.postMessage('changed');
-  return snapshot(state);
+  return next;
 }
 function snapshot(state) {
   return {
