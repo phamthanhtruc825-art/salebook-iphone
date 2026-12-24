@@ -32,7 +32,9 @@ export async function checkUpdates(manual=false) {
     if(inNative)release=await nativeCall('checkUpdate');
     else {
       if(!registration){if(manual)report('当前入口未启用离线更新。');return;}
-      const response=await fetch('./release.json',{cache:'no-store',signal:AbortSignal.timeout(7000)});
+      const manifest=new URL('./release.json',location.href);
+      manifest.searchParams.set('check',String(manual?Date.now():Math.floor(Date.now()/60000)));
+      const response=await fetch(manifest,{cache:'no-store',signal:AbortSignal.timeout(9000)});
       if(response.status===404 || /^text\/html/i.test(response.headers.get('content-type') ?? '')){
         if(manual)report('此入口未关联静态发布。');return;
       }
@@ -54,23 +56,38 @@ function workerVersion(worker) {
     worker.postMessage({type:'VERSION'},[channel.port2]);
   });
 }
-async function stagedWorker(sequence) {
-  await registration.update();
-  let worker=registration.installing;
-  if(worker)await new Promise((resolve,reject)=>{
-    const timeout=setTimeout(()=>{cleanup();reject(Error('验证更新超时'));},45000);
-    const cleanup=()=>{clearTimeout(timeout);worker.removeEventListener('statechange',observe);};
-    const observe=()=>{
-      if(!['installed','activated','redundant'].includes(worker.state))return;
-      cleanup();
-      if(worker.state==='redundant')reject(Error('更新资源校验失败'));else resolve();
-    };
-    worker.addEventListener('statechange',observe);
-    observe();
-  });
-  worker=registration.waiting ?? registration.active;
-  if(!worker || await workerVersion(worker)!==sequence)throw Error('发布资源尚未就绪，请稍后重试');
-  return worker;
+async function stagedWorker(release) {
+  const tried=new Map();
+  async function readyWorker(){
+    for(const worker of [registration.waiting,registration.active]){
+      if(!worker)continue;
+      let version=tried.get(worker);
+      if(version===undefined){version=await workerVersion(worker);if(version!=null)tried.set(worker,version);}
+      if(version===release.sequence)return worker;
+    }
+    return null;
+  }
+  const staged=await readyWorker();
+  if(staged)return staged;
+  const script=new URL('./sw.js',location.href);
+  // Use the release ID so an older copy cached at the default script URL
+  // cannot block installing the version advertised in the release manifest.
+  if(/^\d+-[a-f0-9]{16}$/.test(release.cacheID ?? '')){
+    script.searchParams.set('salebook-update',release.cacheID);
+    registration=await navigator.serviceWorker.register(script,{scope:'./',updateViaCache:'none'});
+  }else await registration.update();
+  const deadline=Date.now()+55000;
+  const installers=new Set();
+  while(Date.now()<deadline){
+    if(registration.installing)installers.add(registration.installing);
+    const ready=await readyWorker();
+    if(ready)return ready;
+    if(!registration.installing && [...installers].some(worker=>worker.state==='redundant')){
+      throw Error('更新文件下载或校验失败，请联网重试');
+    }
+    await new Promise(resolve=>setTimeout(resolve,240));
+  }
+  throw Error('更新文件校验超时，请联网重试');
 }
 export async function installUpdate() {
   if(!available || installing)return;
@@ -82,17 +99,23 @@ export async function installUpdate() {
       await nativeCall('applyUpdate',{sequence:available.sequence});
       return;
     }
-    const worker=await stagedWorker(available.sequence);
+    const worker=await stagedWorker(available);
     if(worker===navigator.serviceWorker.controller){location.reload();return;}
     await new Promise((resolve,reject)=>{
       const manager=navigator.serviceWorker;
       const timeout=setTimeout(()=>{
         manager.removeEventListener('controllerchange',changed);
         reject(Error('切换版本超时'));
-      },10000);
-      function changed(){clearTimeout(timeout);resolve();}
-      manager.addEventListener('controllerchange',changed,{once:true});
+      },15000);
+      function changed(){
+        if(manager.controller!==worker)return;
+        clearTimeout(timeout);
+        manager.removeEventListener('controllerchange',changed);
+        resolve();
+      }
+      manager.addEventListener('controllerchange',changed);
       worker.postMessage({type:'ACTIVATE'});
+      changed();
     });
     location.reload();
   }catch(error){
@@ -109,7 +132,8 @@ export async function startUpdates() {
     status.textContent='已安装到此 iPhone · 可离线使用';
   }else if('serviceWorker' in navigator && window.isSecureContext){
     try{
-      registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+      registration=await navigator.serviceWorker.getRegistration('./') ??
+        await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
       void navigator.serviceWorker.ready.then(()=>status.textContent='离线就绪 · 数据保存在本机');
       status.textContent='正在准备离线资源…';
     }catch{status.textContent='离线资源暂未缓存';}
