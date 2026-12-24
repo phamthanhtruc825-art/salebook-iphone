@@ -229,6 +229,11 @@ main { padding: 20px 0 calc(46px + env(safe-area-inset-bottom)); }
 #recoveryNotice { margin-bottom: 16px; }
 #recoveryPoint { max-width: 100%; }
 #recoveryPicker { flex-wrap: wrap; }
+.cloudPanel { padding: 4px 14px 14px; }
+.cloudButtons,.cloudChoice { flex-wrap: wrap; }
+.cloudChoice select { max-width: 100%; }
+.cloudLinks { display:flex; flex-wrap:wrap; gap:6px 16px; }
+.cloudLinks a { color:var(--ink); }
 #showAllEntries,#emptyRecovery { justify-self: center; }
 
 /* 第三层黑曜石旗舰座舱材质（主页 + 二级枢纽 + 核算英雄卡 + 账本总览统一搭载 M4 白色侧影） */

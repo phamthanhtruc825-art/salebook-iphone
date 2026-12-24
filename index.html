@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="车模助手">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=12">
-  <link rel="icon" type="image/svg+xml" href="./mark.svg?v=12">
-  <link rel="manifest" href="./manifest.webmanifest?v=12">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=13">
+  <link rel="icon" type="image/svg+xml" href="./mark.svg?v=13">
+  <link rel="manifest" href="./manifest.webmanifest?v=13">
   <link rel="stylesheet" href="./style.css">
   <title>车模助手</title>
 </head>
@@ -300,6 +300,32 @@
         </section>
       </form>
       <section class="stack" data-panel="backup" hidden>
+        <details id="cloudTools" class="presetGroup">
+          <summary>私有云备份</summary>
+          <div class="stack cloudPanel">
+            <p class="caption">账本在本机加密后上传到你的 GitHub 私有仓库。支持恢复不同日期的备份，模型照片仍可用下方的完整 JSON 文件备份。</p>
+            <label class="field"><span>私有仓库</span><input id="cloudRepository" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="用户名 / 仓库名"></label>
+            <label class="field"><span>专用令牌</span><input id="cloudToken" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+            <label class="field"><span>备份密码</span><input id="cloudPassword" type="password" autocomplete="new-password" maxlength="256" placeholder="至少 12 个字符"></label>
+            <label class="toggle"><span>在此设备记住令牌和密码</span><input id="cloudRemember" type="checkbox"></label>
+            <label class="toggle"><span>联网时自动备份</span><input id="cloudAuto" type="checkbox"></label>
+            <p class="caption">只有你知道备份密码。换手机时需要相同的密码解密。</p>
+            <div class="actions cloudButtons">
+              <button id="saveCloud" type="button" class="secondary">保存连接</button>
+              <button id="forgetCloud" type="button" class="textButton" hidden>移除此设备凭证</button>
+            </div>
+            <p id="cloudStatus" role="status"></p>
+            <div class="actions cloudButtons">
+              <button id="backupCloud" type="button" class="primary" disabled>立即上传</button>
+              <button id="listCloud" type="button" class="secondary" disabled>查找云备份</button>
+            </div>
+            <div id="cloudRestorePanel" class="stack" hidden>
+              <label class="field cloudChoice"><span>备份时间</span><select id="cloudPoint"></select></label>
+              <button id="restoreCloud" type="button" class="secondary">解密并合并</button>
+            </div>
+            <p class="caption cloudLinks"><a href="https://github.com/new" target="_blank" rel="noopener noreferrer">创建私有仓库</a><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">生成专用令牌</a></p>
+          </div>
+        </details>
         <h3>本机自动恢复点</h3>
         <p class="caption" id="recoveryState" role="status">正在检查本机恢复点…</p>
         <p class="caption" id="persistenceState"></p>

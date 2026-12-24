@@ -3,7 +3,8 @@ import {cash,amount,gain,margin,percent,decimal,PLATFORMS,PARTS,LEGACY_LABOR,SCA
 import {preferences} from './operations.js';
 import {openStorage,subscribe,localBook,enqueue,resolveConflict,sync,uid,api,restoreBackup,setLAN,addPhoto,removePhoto,seedDesktop,
   listRecovery,prepareRecovery,readRecovery,recoveryAvailable,requestPersistentStorage,saveRecovery} from './offline.js';
-import {readPreference,storePreference,shareFile,exportPreferences,importPreferences,flushPreferences,inNative,nativeCall} from './device.js';
+import {readPreference,storePreference,shareFile,exportPreferences,importPreferences,flushPreferences,inNative,nativeCall,
+  cloudFingerprint,cloudRepository,GitHubBackup} from './device.js';
 import {catalogue,themes,applyTheme,setTheme,resizePhoto} from './appearance.js';
 import {current} from './version-info.js';
 import {startUpdates,checkUpdates,installUpdate} from './updates.js';
@@ -1223,7 +1224,10 @@ function showSettings(panel) {
   $('optionsBody').querySelectorAll('[data-panel]').forEach(section=>section.hidden=section.dataset.panel!==panel);
   $('optionsFoot').hidden=panel==='backup' || panel==='general';
   $('optionsBody').scrollTop=0;
-  if(panel==='backup')void refreshRecovery();
+  if(panel==='backup'){
+    void refreshRecovery();
+    updateCloudControls();
+  }
 }
 document.querySelectorAll('[data-settings]').forEach(btn=>btn.onclick=()=>showSettings(btn.dataset.settings));
 
@@ -1351,14 +1355,16 @@ $('exportRecovery').onclick=async()=>{
     await shareFile('车模助手恢复点-'+dayOf()+'.json',JSON.stringify(saved),'application/json');
   }catch(error){message('backupStatus',error.message);}
 };
-async function mergeBackupObject(raw,statusTarget='backupStatus'){
+async function mergeBackupObject(raw,statusTarget='backupStatus',restoreSettings=true){
   const portable=raw?.format==='salebook-portable';
   if(portable && raw.version!==1)throw Error('备份版本不受支持');
   const data=decode(JSON.stringify(portable?raw.book:raw));
-  const description='备份包含 '+data.entries.length+' 笔交易。同编号交易保留本机版本，定价预设将采用备份中的配置。'+(portable?' 也会恢复词库、照片与偏好。':'');
+  const description='备份包含 '+data.entries.length+' 笔交易。同编号交易保留本机版本。'+
+    (restoreSettings?'定价预设将采用备份中的配置。':'保留本机的定价预设。')+
+    (portable?'也会恢复词库、照片与偏好。':'');
   if(!await confirmAction('合并账本？',description))return false;
   const before=book.entries.length;
-  const next=await restoreBackup(data,portable?raw.photos:[],true);
+  const next=await restoreBackup(data,portable?raw.photos:[],restoreSettings);
   if(portable)await importPreferences(raw.prefs);
   adopt(next);
   Object.keys(drafts).forEach(key=>delete drafts[key]);
@@ -1380,6 +1386,120 @@ $('file').onchange=async event=>{
     await mergeBackupObject(JSON.parse(await file.text()),'backupStatus');
   } catch(error){message('backupStatus',error.message);}
 };
+
+const cloudStorageKey='salebook.cloud.v1:'+new URL('./',location.href).pathname;
+function readCloudProfile(){
+  try{return JSON.parse(localStorage.getItem(cloudStorageKey)) ?? {};}
+  catch{return {};}
+}
+let cloudProfile=readCloudProfile();
+let cloudPoints=[],cloudBusy=false,cloudTimer;
+const cloudReady=()=>!!(cloudProfile.repoId && cloudProfile.token && cloudProfile.password);
+const cloudDate=time=>new Date(time).toLocaleString('zh-CN',{hour12:false});
+
+function writeCloudProfile(profile){
+  const {token,password,...publicFields}=profile;
+  // The backup payload never contains this profile. Leaving “remember” off
+  // keeps the credentials only in the currently open app.
+  localStorage.setItem(cloudStorageKey,JSON.stringify(profile.remember?profile:publicFields));
+  cloudProfile=profile;
+}
+function resetCloudFields(){
+  $('cloudRepository').value=cloudProfile.repository ?? '';
+  $('cloudToken').value=cloudProfile.token ?? '';
+  $('cloudPassword').value=cloudProfile.password ?? '';
+  $('cloudRemember').checked=!!cloudProfile.remember;
+  $('cloudAuto').checked=!!cloudProfile.auto;
+}
+function updateCloudControls(){
+  const ready=cloudReady();
+  $('backupCloud').disabled=cloudBusy || !ready || !storeOK || !book.entries.length;
+  $('listCloud').disabled=cloudBusy || !ready;
+  $('restoreCloud').disabled=cloudBusy || !ready || !storeOK || !cloudPoints.length;
+  $('saveCloud').disabled=cloudBusy || !crypto.subtle;
+  $('forgetCloud').disabled=cloudBusy;
+  $('forgetCloud').hidden=!cloudProfile.repository;
+  $('cloudRestorePanel').hidden=!cloudPoints.length;
+}
+async function runCloud(action){
+  if(cloudBusy)return;
+  cloudBusy=true;
+  updateCloudControls();
+  try{await action();}
+  catch(error){text('cloudStatus',error.message);}
+  finally{cloudBusy=false;updateCloudControls();}
+}
+$('saveCloud').onclick=()=>runCloud(async()=>{
+  const repository=cloudRepository($('cloudRepository').value);
+  const next={repository,token:$('cloudToken').value.trim(),password:$('cloudPassword').value,
+    remember:$('cloudRemember').checked,auto:$('cloudAuto').checked,
+    device:cloudProfile.device ?? uid()};
+  text('cloudStatus','正在核对私有仓库…');
+  const server=await new GitHubBackup(next).verify();
+  if(cloudProfile.repoId===server.id && cloudProfile.password===next.password){
+    next.lastTime=cloudProfile.lastTime;
+    next.lastHash=cloudProfile.lastHash;
+  }
+  writeCloudProfile({...next,repoId:server.id});
+  cloudPoints=[];
+  text('cloudStatus','已连接私有仓库 '+repository+'。'+(next.lastTime?'上次上传 '+cloudDate(next.lastTime)+'。':'可立即上传或查找云备份。'));
+  scheduleCloudBackup();
+});
+$('forgetCloud').onclick=()=>runCloud(async()=>{
+  if(!await confirmAction('移除此设备凭证？','云端文件和本机账本都会保留。再次连接时需要重新输入令牌和备份密码。'))return;
+  localStorage.removeItem(cloudStorageKey);
+  cloudProfile={device:cloudProfile.device};
+  cloudPoints=[];
+  clearTimeout(cloudTimer);
+  resetCloudFields();
+  text('cloudStatus','本机凭证已移除。');
+});
+
+function scheduleCloudBackup(){
+  updateCloudControls();
+  if(!cloudReady() || !cloudProfile.auto || !storeOK || !book.entries.length || !navigator.onLine)return;
+  clearTimeout(cloudTimer);
+  cloudTimer=setTimeout(()=>{
+    if(cloudBusy){scheduleCloudBackup();return;}
+    void uploadCloud(false);
+  },4500);
+}
+function uploadCloud(manual){
+  return runCloud(async()=>{
+    if(!storeOK || !cloudReady() || !book.entries.length)return;
+    clearTimeout(cloudTimer);
+    const captured=structuredClone(book);
+    const fingerprint=await cloudFingerprint(captured);
+    if(!manual && fingerprint===cloudProfile.lastHash)return;
+    text('cloudStatus','正在加密并上传 '+captured.entries.length+' 笔交易…');
+    await new GitHubBackup(cloudProfile).upload(cloudProfile.device,captured);
+    const uploaded={...cloudProfile,lastHash:fingerprint,lastTime:Date.now()};
+    try{writeCloudProfile(uploaded);}
+    catch{cloudProfile=uploaded;}
+    text('cloudStatus','云端已保存 '+captured.entries.length+' 笔交易 · '+cloudDate(uploaded.lastTime));
+  });
+}
+$('backupCloud').onclick=()=>void uploadCloud(true);
+$('listCloud').onclick=()=>runCloud(async()=>{
+  cloudPoints=[];
+  updateCloudControls();
+  text('cloudStatus','正在查找云备份…');
+  cloudPoints=await new GitHubBackup(cloudProfile).history();
+  $('cloudPoint').replaceChildren(...cloudPoints.map((point,index)=>new Option(
+    cloudDate(point.created)+(point.device===cloudProfile.device?' · 当前设备':''),String(index))));
+  text('cloudStatus',cloudPoints.length?'找到 '+cloudPoints.length+' 份云备份。':'私有仓库内还没有云备份。');
+});
+$('restoreCloud').onclick=()=>runCloud(async()=>{
+  const point=cloudPoints[Number($('cloudPoint').value)];
+  if(!point || !storeOK)return;
+  text('cloudStatus','正在读取并解密云备份…');
+  const backup=await new GitHubBackup(cloudProfile).restore(point);
+  if(!await mergeBackupObject(backup,'cloudStatus',!state?.initialized))text('cloudStatus','已取消恢复。');
+});
+resetCloudFields();
+text('cloudStatus',!crypto.subtle?'此入口无法使用加密。请从 HTTPS 主屏幕应用打开。':
+  cloudReady() && cloudProfile.lastTime?'上次上传 '+cloudDate(cloudProfile.lastTime)+'。':
+  cloudReady()?'已保存私有云连接。':'连接专用私有仓库后可开启云备份。');
 
 let importSession=null;
 function setImportTab(tab){
@@ -1617,6 +1737,7 @@ function adopt(next) {
   updateQuote();renderBook();renderHome();
   if(page==='chooser' && route)renderChooser(route.split('/')[0]);
   renderConflicts();
+  scheduleCloudBackup();
 }
 function renderConflicts() {
   const host=$('conflicts');
@@ -1704,6 +1825,7 @@ document.querySelectorAll('[data-apply-update]').forEach(button=>button.onclick=
   catch(error){toast(error.message);}
 });
 window.addEventListener('online',refresh);
+window.addEventListener('online',scheduleCloudBackup);
 window.addEventListener('pageshow',refresh);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
 setInterval(()=>{if(!document.hidden)void refresh();},6500);
